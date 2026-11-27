@@ -30,6 +30,7 @@ final class ErrorMessages
     public const PROVIDER_UNAVAILABLE = 'Поставщик расписания временно недоступен (сервис обычно восстанавливается к 9-10 часам утра). Попробуйте повторить запрос позже.';
     public const ROUTE_UNAVAILABLE = 'Не удалось получить маршрут поезда. Попробуйте повторить запрос позже.';
     public const SOAP_CONNECT_FAILED_PREFIX = 'Не удалось подключиться к сервису расписаний: ';
+    public const SOAP_CONNECT_FAILED_CLIENT = 'Не удалось подключиться к сервису расписаний. Попробуйте повторить запрос позже.';
     public const SOAP_FAULT_PREFIX = 'Ошибка сервиса расписаний: ';
     public const SOAP_UNEXPECTED_RESPONSE = 'Сервис расписаний вернул неожиданный ответ.';
     public const SOAP_EMPTY_RESPONSE = 'Сервис расписаний вернул пустой ответ.';

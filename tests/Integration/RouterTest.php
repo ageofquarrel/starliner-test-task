@@ -51,4 +51,27 @@ final class RouterTest extends TestCase
 
         $this->router()->dispatch(new Request('GET', '/nope'));
     }
+
+    public function testPostToHomeIs405WithAllowGet(): void
+    {
+        try {
+            $this->router()->dispatch(new Request('POST', '/'));
+            self::fail('Expected HttpException');
+        } catch (HttpException $e) {
+            self::assertSame(ResponseCodesEnum::MethodNotAllowed, $e->status());
+            self::assertSame(['Allow' => 'GET'], $e->headers());
+            self::assertSame('Method not allowed', $e->getMessage());
+        }
+    }
+
+    public function testUnknownApiPathIs404EvenForPost(): void
+    {
+        try {
+            $this->router()->dispatch(new Request('POST', '/api/unknown'));
+            self::fail('Expected HttpException');
+        } catch (HttpException $e) {
+            self::assertSame(ResponseCodesEnum::NotFound, $e->status());
+            self::assertSame([], $e->headers());
+        }
+    }
 }

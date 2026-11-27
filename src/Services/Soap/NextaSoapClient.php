@@ -10,10 +10,11 @@ use SoapFault;
 
 final class NextaSoapClient implements TrainClientInterface
 {
-    private ?SoapClient $client = null;
-
-    /** @param array<string, mixed> $config */
-    public function __construct(private readonly array $config)
+    /**
+     * @param array<string, mixed> $config
+     * @param SoapClient|null $client ready-made client; created lazily from the WSDL when omitted (tests inject a fake)
+     */
+    public function __construct(private readonly array $config, private ?SoapClient $client = null)
     {
     }
 
@@ -40,7 +41,10 @@ final class NextaSoapClient implements TrainClientInterface
                 throw ProviderUnavailableException::unavailable();
             }
 
-            throw new TrainServiceException(ErrorMessages::SOAP_FAULT_PREFIX . $e->getMessage(), previous: $e);
+            // The service's own error ("no trains on this date", "invalid parameter"...) is meant for the user.
+            $message = ErrorMessages::SOAP_FAULT_PREFIX . $e->getMessage();
+
+            throw new TrainServiceException($message, $message, $e);
         }
 
         if (is_string($response) && ProviderUnavailableException::matches($response)) {
@@ -83,7 +87,12 @@ final class NextaSoapClient implements TrainClientInterface
                 'trace' => true,
             ]);
         } catch (SoapFault $e) {
-            throw new TrainServiceException(ErrorMessages::SOAP_CONNECT_FAILED_PREFIX . $e->getMessage(), previous: $e);
+            // Connection errors can contain hosts and paths: details go to the log, the user gets a generic text.
+            throw new TrainServiceException(
+                ErrorMessages::SOAP_CONNECT_FAILED_PREFIX . $e->getMessage(),
+                ErrorMessages::SOAP_CONNECT_FAILED_CLIENT,
+                $e,
+            );
         }
     }
 }

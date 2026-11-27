@@ -104,4 +104,59 @@ final class TrainRouteTest extends TestCase
         self::assertSame('016А', $route->description()['number']);
         self::assertCount(1, $route->routes());
     }
+
+    public function testNilFieldsAndMissingDescriptionBecomeNull(): void
+    {
+        $route = TrainRoute::fromSoapResponse((object) [
+            'return' => (object) [
+                'train_description' => (object) ['number' => '016А', 'name' => null, 'distance' => null],
+                'route_list' => (object) ['name' => 'R', 'from' => 'A', 'to' => 'B'],
+            ],
+        ]);
+
+        self::assertSame('016А', $route->description()['number']);
+        self::assertNull($route->description()['name']);
+        self::assertNull($route->description()['distance']);
+        self::assertSame([], $route->routes()[0]['stops'], 'route without stop_list has no stops');
+
+        $withoutDescription = TrainRoute::fromSoapResponse((object) ['route_list' => (object) ['name' => 'R']]);
+        self::assertNull($withoutDescription->description());
+    }
+
+    public function testEmptyArrivalTimeOfFirstStopIsKeptAsEmptyString(): void
+    {
+        $route = TrainRoute::fromSoapResponse((object) [
+            'route_list' => (object) [
+                'name' => 'R',
+                'stop_list' => [
+                    (object) ['stop' => 'МОСКВА', 'arrival_time' => '', 'departure_time' => '00:43', 'stop_time' => '0'],
+                    (object) ['stop' => 'ТВЕРЬ', 'arrival_time' => '02:32', 'departure_time' => '02:33', 'stop_time' => '1'],
+                ],
+            ],
+        ]);
+
+        $stops = $route->routes()[0]['stops'];
+        self::assertSame('', $stops[0]['arrival_time']);
+        self::assertSame('0', $stops[0]['stop_time']);
+        self::assertSame('ТВЕРЬ', $stops[1]['stop']);
+    }
+
+    public function testGarbageEntriesInListsAreIgnored(): void
+    {
+        $route = TrainRoute::fromSoapResponse((object) [
+            'route_list' => ['not an object', (object) ['name' => 'R', 'stop_list' => [42, null, (object) ['stop' => 'X']]]],
+        ]);
+
+        self::assertCount(1, $route->routes());
+        self::assertSame(['X'], array_column($route->routes()[0]['stops'], 'stop'));
+    }
+
+    public function testNonScalarFieldValuesBecomeNull(): void
+    {
+        $route = TrainRoute::fromSoapResponse((object) [
+            'train_description' => (object) ['number' => (object) ['nested' => 1]],
+        ]);
+
+        self::assertNull($route->description()['number']);
+    }
 }

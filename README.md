@@ -28,23 +28,42 @@
 
 ## Требования
 
-- PHP 8.3 с расширениями `soap`, `mbstring`, `json`
-- Composer
+- Docker и Docker Compose
 
-## Установка
+(Без Docker: PHP 8.3 с расширениями `soap`, `mbstring`, `json` и Composer.)
+
+## Запуск (Docker)
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+Поднимутся два контейнера: `train_route_app` (PHP-FPM) и `train_route_nginx`
+(порт `8000`). Исходники монтируются в контейнеры, так что изменения в коде
+подхватываются без пересборки.
+
+Зайдите в shell контейнера приложения и установите зависимости:
+
+```bash
+docker exec -it train_route_app bash
+composer install
+```
+
+Откройте `http://localhost:8000`.
+
+Остановить контейнеры: `docker compose down`.
+
+<details>
+<summary>Запуск без Docker</summary>
 
 ```bash
 cp .env.example .env
 composer install
-```
-
-Document root: `public/`
-
-```bash
 php -S localhost:8000 -t public public/router.php
 ```
 
-Откройте `http://localhost:8000`.
+</details>
 
 ## Переменные окружения
 
@@ -56,9 +75,18 @@ php -S localhost:8000 -t public public/router.php
 
 ## Тесты
 
+Запускаются внутри контейнера приложения (контейнеры должны быть запущены):
+
 ```bash
-composer install
+docker exec -it train_route_app bash
+composer install   # если зависимости ещё не установлены
 php vendor/bin/phpunit
+```
+
+Или одной командой, без входа в shell:
+
+```bash
+docker exec train_route_app php vendor/bin/phpunit
 ```
 
 Юнит-тесты (PHPUnit) покрывают:
@@ -85,14 +113,3 @@ php vendor/bin/phpunit
 - `templates/` — Smarty-шаблоны
 - `public/js`, `public/css` — Vanilla JS и стили
 - `tests/Unit` — PHPUnit-тесты
-
-## Docker
-
-```bash
-cp .env.example .env
-docker compose up -d --build
-# в контейнере app:
-docker compose exec app composer install
-```
-
-Приложение будет доступно на `http://localhost:8000`.
