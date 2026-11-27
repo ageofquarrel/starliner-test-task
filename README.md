@@ -8,24 +8,6 @@
 Построено поверх мини-фреймворка [vanilla-php-smarty](https://github.com/ageofquarrel/vanilla-php-smarty)
 (чистый PHP + Smarty, без БД — она этому приложению не нужна).
 
-## Как это работает
-
-1. `templates/home/index.tpl` — форма (номер поезда, станция отправления/прибытия, день, месяц).
-2. `public/js/app.js` — клиентская валидация, отправка `fetch`-запроса (Ajax) на
-   `POST /api/train-route`, рендер маршрута или ошибок без перезагрузки страницы.
-3. `App\Controllers\TrainController` — принимает JSON, валидирует вход
-   (`App\Validation\TrainRouteRequestValidator`), логирует запрос/результат
-   (`App\Core\App::logger()`), вызывает SOAP-сервис.
-4. `App\Services\Soap\NextaSoapClient` — обёртка над `SoapClient` для метода `trainRoute`.
-5. `App\Services\TrainRouteService` — оркестрирует валидацию + вызов SOAP + разбор ответа.
-6. `App\Models\TrainRoute` — разбирает `train_description`/`route_list`/`stop_list` из
-   ответа сервиса (учитывая, что `SoapClient` схлопывает единственный элемент
-   `maxOccurs="unbounded"` в объект вместо массива из одного элемента).
-
-Если сервис РЖД отвечает `"Поставщик не вернул ответ"` (это значит, что тестовый
-сервис временно недоступен — обычно пересобирается к 9-10 утра), приложение
-возвращает отдельный, понятный пользователю статус `503` вместо обобщённой ошибки.
-
 ## Требования
 
 - Docker и Docker Compose
