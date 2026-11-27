@@ -1,0 +1,16 @@
+{
+    "train_description": {
+        "number": "016А", "name": null, "from": "2000000", "to": "2004000",
+        "departure_date": null, "arrival_date": null, "travel_time": null, "distance": null,
+        "schedule": null, "category": null, "category_desc": null, "checkin": null, "note": null
+    },
+    "route_list": [
+        {
+            "name": "ОСНОВНОЙ МАРШРУТ", "from": "МОСКВА ОКТ", "to": "МУРМАНСК",
+            "stop_list": [
+                {"stop": "МОСКВА", "arrival_time": "", "departure_time": "00:43", "stop_time": "0"},
+                {"stop": "ТВЕРЬ", "arrival_time": "02:32", "departure_time": "02:33", "stop_time": "1"}
+            ]
+        }
+    ]
+}

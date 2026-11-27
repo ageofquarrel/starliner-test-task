@@ -1,0 +1,9 @@
+{
+    "return": {
+        "train_description": {"number": "020У", "from": "2000000", "to": "2004000"},
+        "route_list": {
+            "name": "ОСНОВНОЙ МАРШРУТ", "from": "МОСКВА", "to": "САНКТ-ПЕТЕРБУРГ",
+            "stop_list": {"stop": "МОСКВА", "arrival_time": "", "departure_time": "23:55", "stop_time": "0"}
+        }
+    }
+}

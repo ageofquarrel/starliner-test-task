@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Controllers\HomeController;
+use App\Controllers\TrainController;
+use App\Core\Router;
+use App\Http\HttpException;
+use App\Http\Request;
+use App\Http\ResponseCodesEnum;
+use PHPUnit\Framework\TestCase;
+
+final class RouterTest extends TestCase
+{
+    private function router(): Router
+    {
+        return new Router(require __DIR__ . '/../../config/routes.php');
+    }
+
+    public function testDispatchesApiRoute(): void
+    {
+        [$class, $action] = $this->router()->dispatch(new Request('POST', '/api/train-route'));
+
+        self::assertSame([TrainController::class, 'route'], [$class, $action]);
+    }
+
+    public function testDispatchesHome(): void
+    {
+        [$class] = $this->router()->dispatch(new Request('GET', '/'));
+
+        self::assertSame(HomeController::class, $class);
+    }
+
+    public function testWrongMethodIs405WithAllowHeader(): void
+    {
+        try {
+            $this->router()->dispatch(new Request('GET', '/api/train-route'));
+            self::fail('Expected HttpException');
+        } catch (HttpException $e) {
+            self::assertSame(ResponseCodesEnum::MethodNotAllowed, $e->status());
+            self::assertSame(['Allow' => 'POST'], $e->headers());
+        }
+    }
+
+    public function testUnknownPathIs404(): void
+    {
+        $this->expectException(HttpException::class);
+        $this->expectExceptionMessage('Not found');
+
+        $this->router()->dispatch(new Request('GET', '/nope'));
+    }
+}
