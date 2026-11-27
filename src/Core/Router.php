@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Http\HttpException;
 use App\Http\Request;
+use App\Http\ResponseCodesEnum;
+use App\Support\ErrorMessages;
 
 final class Router
 {
@@ -15,12 +18,12 @@ final class Router
 
     /**
      * @return array{0: class-string, 1: string, 2: array<int, string>}
+     *
+     * @throws HttpException
      */
     public function dispatch(Request $request): array
     {
-        $methodRoutes = $this->routes[$request->method()] ?? [];
-
-        foreach ($methodRoutes as $pattern => $handler) {
+        foreach (($this->routes[$request->method()] ?? []) as $pattern => $handler) {
             $params = $this->match($pattern, $request->path());
 
             if ($params !== null) {
@@ -28,9 +31,30 @@ final class Router
             }
         }
 
-        header('HTTP/1.0 404 Not Found');
-        echo 'Not found';
-        exit;
+        $allowed = $this->allowedMethods($request->path());
+
+        if ($allowed !== []) {
+            throw new HttpException(ResponseCodesEnum::MethodNotAllowed, ErrorMessages::METHOD_NOT_ALLOWED, ['Allow' => implode(', ', $allowed)]);
+        }
+
+        throw new HttpException(ResponseCodesEnum::NotFound, ErrorMessages::NOT_FOUND);
+    }
+
+    /** @return list<string> */
+    private function allowedMethods(string $path): array
+    {
+        $allowed = [];
+
+        foreach ($this->routes as $method => $routes) {
+            foreach ($routes as $pattern => $_) {
+                if ($this->match($pattern, $path) !== null) {
+                    $allowed[] = $method;
+                    break;
+                }
+            }
+        }
+
+        return $allowed;
     }
 
     /** @return array<int, string>|null */

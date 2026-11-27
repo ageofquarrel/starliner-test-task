@@ -10,6 +10,7 @@ final class Request
         private readonly string $method,
         private readonly string $path,
         private readonly array $query = [],
+        private readonly string $rawBody = '',
     ) {
     }
 
@@ -23,6 +24,7 @@ final class Request
             strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'),
             $path,
             $_GET,
+            file_get_contents('php://input') ?: '',
         );
     }
 
@@ -47,5 +49,23 @@ final class Request
         $value = $this->query[$key] ?? $default;
 
         return $value === null ? null : (string) $value;
+    }
+
+    /** @return array<string, mixed> decoded JSON request body, or [] when it is missing/invalid */
+    public function json(): array
+    {
+        return self::decodeJson($this->rawBody);
+    }
+
+    /** @return array<string, mixed> */
+    public static function decodeJson(string $raw): array
+    {
+        if (trim($raw) === '') {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? $decoded : [];
     }
 }
