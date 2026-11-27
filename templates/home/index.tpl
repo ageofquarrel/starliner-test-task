@@ -1,68 +1,66 @@
 {extends file="layout.tpl"}
 
-{block name=title}Главная — Блог{/block}
+{block name=title}Маршрут поезда{/block}
 
 {block name=content}
-    <h1>Главная</h1>
+<section class="search-card">
+    <h1 class="search-card__title">Узнать маршрут поезда</h1>
+    <p class="search-card__hint">
+        Укажите номер поезда, коды станций отправления/прибытия и дату, чтобы получить маршрут следования.
+    </p>
 
-    {if $articles|@count > 0}
-        <section class="recent-posts">
-            <h2 class="recent-posts__title">Последние посты</h2>
+    <form id="train-form" class="train-form" novalidate>
+        <div class="form-row">
+            <label for="train">Номер поезда</label>
+            <input type="text" id="train" name="train" placeholder="016А" autocomplete="off" required>
+            <span class="field-error" data-error-for="train"></span>
+        </div>
 
-            <ul class="article-list">
-                {foreach $articles as $article}
-                    <li class="article-card">
-                        {if $article.image}
-                            <a href="/article/{$article.slug|escape:'url'}" class="article-card__image-link">
-                                <img
-                                    src="{$article.image|escape}"
-                                    alt="{$article.title|escape}"
-                                    class="article-card__image"
-                                >
-                            </a>
-                        {/if}
+        <div class="form-row">
+            <label for="from">Станция отправления (код)</label>
+            <input type="text" id="from" name="from" placeholder="2000000" inputmode="numeric" autocomplete="off" required>
+            <span class="field-error" data-error-for="from"></span>
+        </div>
 
-                        <div class="article-card__body">
-                            <h3 class="article-card__title">
-                                <a href="/article/{$article.slug|escape:'url'}">
-                                    {$article.title|escape}
-                                </a>
-                            </h3>
+        <div class="form-row">
+            <label for="to">Станция прибытия (код)</label>
+            <input type="text" id="to" name="to" placeholder="2004000" inputmode="numeric" autocomplete="off" required>
+            <span class="field-error" data-error-for="to"></span>
+        </div>
 
-                            {if $article.description}
-                                <p class="article-card__description">{$article.description|escape}</p>
-                            {/if}
+        <div class="form-row form-row--inline">
+            <div class="form-field">
+                <label for="day">День отправления</label>
+                <input type="number" id="day" name="day" min="1" max="31" required>
+                <span class="field-error" data-error-for="day"></span>
+            </div>
 
-                            {if $article.published_at}
-                                <time class="article-card__date" datetime="{$article.published_at|escape}">
-                                    {$article.published_at|date_format:"%d.%m.%Y"}
-                                </time>
-                            {/if}
-                        </div>
-                    </li>
-                {/foreach}
-            </ul>
-        </section>
-    {/if}
+            <div class="form-field">
+                <label for="month">Месяц отправления</label>
+                <select id="month" name="month" required>
+                    <option value="">Выберите месяц</option>
+                    <option value="1">Январь</option>
+                    <option value="2">Февраль</option>
+                    <option value="3">Март</option>
+                    <option value="4">Апрель</option>
+                    <option value="5">Май</option>
+                    <option value="6">Июнь</option>
+                    <option value="7">Июль</option>
+                    <option value="8">Август</option>
+                    <option value="9">Сентябрь</option>
+                    <option value="10">Октябрь</option>
+                    <option value="11">Ноябрь</option>
+                    <option value="12">Декабрь</option>
+                </select>
+                <span class="field-error" data-error-for="month"></span>
+            </div>
+        </div>
 
-    {if $categories|@count == 0}
-        <p class="empty-state">Пока нет категорий со статьями.</p>
-    {else}
-        {foreach $categories as $category}
-            <section class="category-section">
-                <header class="category-section__header">
-                    <h2 class="category-section__title">{$category.name|escape}</h2>
-                    {if $category.description}
-                        <p class="category-section__description">{$category.description|escape}</p>
-                    {/if}
-                </header>
+        <button type="submit" id="submit-btn" class="submit-btn">Показать маршрут</button>
+    </form>
 
-                <p class="category-section__actions">
-                    <a href="/category/{$category.slug|escape:'url'}" class="button">
-                        Все статьи
-                    </a>
-                </p>
-            </section>
-        {/foreach}
-    {/if}
+    <div id="form-message" class="form-message" hidden></div>
+    <div id="loading" class="loading" hidden>Запрашиваем расписание…</div>
+    <div id="result" class="result" hidden></div>
+</section>
 {/block}
