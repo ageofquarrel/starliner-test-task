@@ -6,17 +6,15 @@ WORKDIR /var/www/html
 
 # Install system dependencies and PHP extensions
 RUN apt-get update && apt-get install -y \
-    zip unzip curl git libpng-dev libjpeg-dev libfreetype6-dev \
-    libonig-dev libxml2-dev libzip-dev && \
-    docker-php-ext-configure gd --with-freetype --with-jpeg && \
-    docker-php-ext-install gd mbstring xml pdo pdo_mysql zip
+    zip unzip curl git libxml2-dev libonig-dev && \
+    docker-php-ext-install soap mbstring
 
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 # Ensure required directories exist before changing ownership
-RUN mkdir -p /var/www/html/storage /var/www/html/bootstrap/cache && \
-    chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+RUN mkdir -p /var/www/html/storage/cache/smarty /var/www/html/storage/logs && \
+    chown -R www-data:www-data /var/www/html/storage
 
 # Expose PHP-FPM port
 EXPOSE 9000
