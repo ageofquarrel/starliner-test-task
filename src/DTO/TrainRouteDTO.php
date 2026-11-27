@@ -15,7 +15,6 @@ final class TrainRouteDTO extends DTO
     ) {
     }
 
-    /** @param array{train: string, from: string, to: string, day: int, month: int} $data */
     public static function fromArray(array $data): static
     {
         return new static($data['train'], $data['from'], $data['to'], $data['day'], $data['month']);

@@ -8,14 +8,14 @@ use App\Http\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 
 /**
- * The upstream RJD test service occasionally answers with "Поставщик не вернул ответ"
- * while it is being rebuilt (typically around 9-10 AM). This is a known, temporary
- * condition rather than a generic integration failure, so it gets its own exception
- * type and a friendlier message for the frontend.
+ * Тестовый сервис РЖД иногда отвечает "Поставщик не вернул ответ", пока его
+ * перестраивают (обычно около 9-10 утра). Это известное временное состояние,
+ * а не общий сбой интеграции, поэтому для него выделены отдельный тип исключения
+ * и более понятное сообщение для фронтенда.
  */
 final class ProviderUnavailableException extends TrainServiceException
 {
-    public const MARKER = ErrorMessages::PROVIDER_MARKER;
+    public const string MARKER = ErrorMessages::PROVIDER_MARKER;
 
     public function httpStatus(): ResponseCodesEnum
     {

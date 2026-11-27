@@ -11,8 +11,6 @@ final class TrainRouteTest extends TestCase
 {
     public function testParsesResponseWithASingleRouteAndStop(): void
     {
-        // SoapClient collapses maxOccurs="unbounded" elements to a bare object
-        // when the provider returns exactly one of them.
         $raw = (object) [
             'return' => (object) [
                 'train_description' => (object) [
@@ -105,7 +103,7 @@ final class TrainRouteTest extends TestCase
         self::assertCount(1, $route->routes());
     }
 
-    public function testNilFieldsAndMissingDescriptionBecomeNull(): void
+    public function testNilFieldsBecomeNull(): void
     {
         $route = TrainRoute::fromSoapResponse((object) [
             'return' => (object) [
@@ -118,9 +116,15 @@ final class TrainRouteTest extends TestCase
         self::assertNull($route->description()['name']);
         self::assertNull($route->description()['distance']);
         self::assertSame([], $route->routes()[0]['stops'], 'route without stop_list has no stops');
+    }
 
-        $withoutDescription = TrainRoute::fromSoapResponse((object) ['route_list' => (object) ['name' => 'R']]);
-        self::assertNull($withoutDescription->description());
+    public function testMissingDescriptionBecomesNull(): void
+    {
+        $raw = (object) ['route_list' => (object) ['name' => 'R']];
+
+        $route = TrainRoute::fromSoapResponse($raw);
+
+        self::assertNull($route->description());
     }
 
     public function testEmptyArrivalTimeOfFirstStopIsKeptAsEmptyString(): void

@@ -26,19 +26,16 @@ final class TrainRoute extends Model
         ]);
     }
 
-    /** @return array<string, mixed>|null */
     public function description(): ?array
     {
         return $this->get('train_description');
     }
 
-    /** @return list<array<string, mixed>> */
     public function routes(): array
     {
         return $this->get('routes', []);
     }
 
-    /** @return array<string, mixed> */
     private static function mapDescription(object $description): array
     {
         return [
@@ -58,7 +55,6 @@ final class TrainRoute extends Model
         ];
     }
 
-    /** @return array<string, mixed> */
     private static function mapRoute(object $route): array
     {
         $stops = array_map(
@@ -80,8 +76,8 @@ final class TrainRoute extends Model
     }
 
     /**
-     * SoapClient collapses a maxOccurs="unbounded" element to a single object when
-     * only one instance is present, instead of an array with one item.
+     * SoapClient превращает элемент с maxOccurs="unbounded" в одиночный объект,
+     * если экземпляр всего один, вместо массива из одного элемента.
      *
      * @return list<object>
      */

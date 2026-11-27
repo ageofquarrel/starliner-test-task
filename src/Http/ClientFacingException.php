@@ -6,11 +6,11 @@ namespace App\Http;
 
 use Throwable;
 
-/** An expected failure that knows how it should be presented to the API client. */
+/** Ожидаемая ошибка, которая знает, как её показать клиенту API. */
 interface ClientFacingException extends Throwable
 {
     public function httpStatus(): ResponseCodesEnum;
 
-    /** @return array<string, mixed> JSON error body */
+    /** @return array<string, mixed> тело JSON-ответа с ошибкой */
     public function toPayload(): array;
 }

@@ -11,13 +11,11 @@ use RuntimeException;
 
 final class ValidationException extends RuntimeException implements ClientFacingException
 {
-    /** @param array<string, string> $errors */
     public function __construct(private readonly array $errors)
     {
         parent::__construct(ErrorMessages::VALIDATION_FAILED);
     }
 
-    /** @return array<string, string> */
     public function errors(): array
     {
         return $this->errors;

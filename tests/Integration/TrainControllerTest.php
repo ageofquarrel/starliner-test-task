@@ -11,14 +11,21 @@ use App\Services\Soap\ProviderUnavailableException;
 use App\Services\Soap\TrainServiceException;
 use App\Services\TrainRouteService;
 use App\Http\ResponseCodesEnum;
+use JsonException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Tests\Support\FixtureTrainClient;
 
-/** Request JSON -> controller -> service -> stubbed SOAP client (JSON fixture) -> JSON response. */
 final class TrainControllerTest extends TestCase
 {
-    private const VALID = ['train' => '016а', 'from' => '2000000', 'to' => '2004000', 'day' => 15, 'month' => 6];
+    private const VALID = [
+        'train' => '016а',
+        'from' => '2000000',
+        'to' => '2004000',
+        'day' => 15,
+        'month' => 6,
+    ];
 
     public function testSuccessReturnsMappedRouteFromFixture(): void
     {
@@ -115,22 +122,35 @@ final class TrainControllerTest extends TestCase
         self::assertTrue($body['success']);
     }
 
-
-    /** Bodies the frontend should never send but a client easily can. */
-    public function testMalformedOrEmptyBodiesGive422WithAllFieldErrorsAndNeverCallSoap(): void
+    #[DataProvider('malformedBodies')]
+    public function testMalformedOrEmptyBodiesGive422WithAllFieldErrorsAndNeverCallSoap(string $rawBody): void
     {
-        foreach (['', '   ', '{not json', '"string"', '[]', 'null'] as $rawBody) {
-            $client = FixtureTrainClient::fromFixture('success_multi');
+        $client = FixtureTrainClient::fromFixture('success_multi');
 
-            $response = $this->callRaw($client, $rawBody);
-            $body = json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR);
+        $response = $this->callRaw($client, $rawBody);
 
-            self::assertSame(ResponseCodesEnum::UnprocessableEntity, $response->status(), "body: {$rawBody}");
-            self::assertSame(['train', 'from', 'to', 'day', 'month'], array_keys($body['errors']), "body: {$rawBody}");
-            self::assertSame([], $client->calls, "body: {$rawBody}");
-        }
+        $body = json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(ResponseCodesEnum::UnprocessableEntity, $response->status());
+        self::assertSame(['train', 'from', 'to', 'day', 'month'], array_keys($body['errors']));
+        self::assertSame([], $client->calls);
     }
 
+    /** @return array<string, array{0: string}> */
+    public static function malformedBodies(): array
+    {
+        return [
+            'empty' => [''],
+            'whitespace' => ['   '],
+            'broken json' => ['{not json'],
+            'json string' => ['"string"'],
+            'empty array' => ['[]'],
+            'json null' => ['null'],
+        ];
+    }
+
+    /**
+     * @throws JsonException
+     */
     public function testEqualStationsGive422OnArrivalField(): void
     {
         [$status, $body] = $this->call(

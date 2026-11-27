@@ -6,12 +6,9 @@ namespace App\Support;
 
 final class ErrorMessages
 {
-    // HTTP / framework
     public const NOT_FOUND = 'Not found';
     public const METHOD_NOT_ALLOWED = 'Method not allowed';
     public const INTERNAL_ERROR = 'Внутренняя ошибка сервера.';
-
-    // Validation
     public const VALIDATION_FAILED = 'Validation failed.';
     public const FORM_INVALID = 'Проверьте правильность заполнения формы.';
     public const TRAIN_REQUIRED = 'Укажите номер поезда.';
@@ -24,8 +21,6 @@ final class ErrorMessages
     public const DAY_INVALID = 'Укажите день отправления (1-31).';
     public const MONTH_INVALID = 'Укажите месяц отправления (1-12).';
     public const DATE_NOT_EXISTS = 'Такой даты не существует.';
-
-    // Upstream SOAP service
     public const PROVIDER_MARKER = 'Поставщик не вернул ответ';
     public const PROVIDER_UNAVAILABLE = 'Поставщик расписания временно недоступен (сервис обычно восстанавливается к 9-10 часам утра). Попробуйте повторить запрос позже.';
     public const ROUTE_UNAVAILABLE = 'Не удалось получить маршрут поезда. Попробуйте повторить запрос позже.';

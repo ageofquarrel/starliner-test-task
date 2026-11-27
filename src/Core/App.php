@@ -91,7 +91,7 @@ final class App
         }
 
         $logger = new Monolog('app');
-        // A broken log file must never take the request down with it.
+        // Сломанный лог-файл никогда не должен ронять запрос.
         $logger->pushHandler(new WhatFailureGroupHandler([new StreamHandler($logDir . '/app.log', Level::Debug)]));
 
         return $logger;

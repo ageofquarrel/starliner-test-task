@@ -12,6 +12,7 @@ use App\Http\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -23,8 +24,6 @@ final class ErrorHandlerTest extends TestCase
     {
         $this->log = new TestHandler();
     }
-
-    // ---- HttpException (404 / 405) ---------------------------------------------------------
 
     public function testHttpExceptionOnApiPathBecomesJsonWithItsOwnStatus(): void
     {
@@ -80,20 +79,36 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame([], $this->log->getRecords());
     }
 
-    /** Only paths under /api/ are JSON; '/apiary' or '/api' are ordinary pages. */
-    public function testOnlyPathsUnderApiGetJson(): void
+    /**
+     * JSON отдаётся только для путей под /api/; '/apiary' и '/api' — обычные страницы.
+     */
+    public function testPathUnderApiGetsJson(): void
     {
-        foreach (['/api', '/apiary', '/'] as $path) {
-            $response = $this->handler()->handle(new RuntimeException('x'), new Request('GET', $path));
+        $request = new Request('GET', '/api/anything');
 
-            self::assertSame('text/html; charset=utf-8', $response->headers()['Content-Type'], $path);
-        }
+        $response = $this->handler()->handle(new RuntimeException('x'), $request);
 
-        $response = $this->handler()->handle(new RuntimeException('x'), new Request('GET', '/api/anything'));
         self::assertSame('application/json; charset=utf-8', $response->headers()['Content-Type']);
     }
 
-    // ---- unexpected exceptions -> 500 --------------------------------------------------------
+    #[DataProvider('nonApiPaths')]
+    public function testPathNotUnderApiGetsHtml(string $path): void
+    {
+        $request = new Request('GET', $path);
+
+        $response = $this->handler()->handle(new RuntimeException('x'), $request);
+
+        self::assertSame('text/html; charset=utf-8', $response->headers()['Content-Type']);
+    }
+
+    public static function nonApiPaths(): array
+    {
+        return [
+            '/api' => ['/api'],
+            '/apiary' => ['/apiary'],
+            '/' => ['/'],
+        ];
+    }
 
     public function testUnexpectedExceptionOnApiBecomesGeneric500Json(): void
     {
@@ -148,20 +163,33 @@ final class ErrorHandlerTest extends TestCase
         self::assertStringContainsString('boom', $fallback[0]);
     }
 
-    public function testLoggerIsResolvedLazilyOnlyForUnexpectedErrors(): void
+    public function testLoggerIsNotResolvedForHttpException(): void
     {
         $resolved = 0;
-        $handler = new ErrorHandler(function () use (&$resolved) {
+        $handler = $this->countingHandler($resolved);
+
+        $handler->handle(new HttpException(ResponseCodesEnum::NotFound, 'x'), new Request('GET', '/'));
+
+        self::assertSame(0, $resolved);
+    }
+
+    public function testLoggerIsResolvedForUnexpectedException(): void
+    {
+        $resolved = 0;
+        $handler = $this->countingHandler($resolved);
+
+        $handler->handle(new RuntimeException('x'), new Request('GET', '/'));
+
+        self::assertSame(1, $resolved);
+    }
+
+    private function countingHandler(int &$resolved): ErrorHandler
+    {
+        return new ErrorHandler(function () use (&$resolved) {
             $resolved++;
 
             return new Logger('t', [$this->log]);
         });
-
-        $handler->handle(new HttpException(ResponseCodesEnum::NotFound, 'x'), new Request('GET', '/'));
-        self::assertSame(0, $resolved);
-
-        $handler->handle(new RuntimeException('x'), new Request('GET', '/'));
-        self::assertSame(1, $resolved);
     }
 
     private function handler(): ErrorHandler
@@ -169,7 +197,6 @@ final class ErrorHandlerTest extends TestCase
         return new ErrorHandler(fn () => new Logger('test', [$this->log]));
     }
 
-    /** @return array<string, mixed> */
     private function json(Response $response): array
     {
         return json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR);

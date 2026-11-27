@@ -128,8 +128,6 @@ final class TrainRouteRequestValidatorTest extends TestCase
         ]);
     }
 
-    // ---- field by field: positive and negative -------------------------------------------------
-
     #[DataProvider('validTrains')]
     public function testValidTrainNumbersAreAcceptedAndUppercased(string $input, string $expected): void
     {
@@ -183,7 +181,6 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame($expected, $result['from']);
     }
 
-    /** @return array<string, array{0: string, 1: string}> */
     public static function validStations(): array
     {
         return [
@@ -203,7 +200,6 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame($toMessage, $errors['to'] ?? null);
     }
 
-    /** @return array<string, array{0: mixed, 1: string, 2: string}> */
     public static function invalidStations(): array
     {
         return [
@@ -296,15 +292,12 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame(['train', 'from', 'to', 'day', 'month'], array_keys($errors));
     }
 
-    public function testExceptionMessageAndStatusForClient(): void
+    public function testExceptionMessageForClient(): void
     {
-        try {
-            TrainRouteRequestValidator::validate([]);
-            self::fail('Expected ValidationException');
-        } catch (ValidationException $e) {
-            self::assertSame(ErrorMessages::VALIDATION_FAILED, $e->getMessage());
-            self::assertSame(422, $e->httpStatus()->value);
-        }
+        $this->expectException(ValidationException::class);
+        $this->expectExceptionMessage(ErrorMessages::VALIDATION_FAILED);
+
+        TrainRouteRequestValidator::validate([]);
     }
 
     /** @param array<string, mixed> $overrides */

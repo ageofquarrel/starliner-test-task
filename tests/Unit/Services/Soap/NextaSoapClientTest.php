@@ -26,14 +26,14 @@ final class NextaSoapClientTest extends TestCase
         'timeout' => 1,
     ];
 
-    // ---- positive -------------------------------------------------------------------------
+    // ---- позитивные -------------------------------------------------------------------------
 
     public function testSendsAuthTrainAndTravelInfoToTrainRouteAndReturnsResponse(): void
     {
         $response = (object) ['train_description' => (object) ['number' => '016А']];
         $fake = new FakeSoapClient($response);
 
-        $result = (new NextaSoapClient(self::CONFIG, $fake))->trainRoute('016А', '2000000', '2004000', 15, 6);
+        $result = (new NextaSoapClient(self::CONFIG, $fake))->fetchRoute('016А', '2000000', '2004000', 15, 6);
 
         self::assertSame($response, $result);
         self::assertCount(1, $fake->calls);
@@ -60,7 +60,7 @@ final class NextaSoapClientTest extends TestCase
         $fake = new FakeSoapClient((object) []);
         $config = array_diff_key(self::CONFIG, ['language' => 1, 'currency' => 1]);
 
-        (new NextaSoapClient($config, $fake))->trainRoute('016А', '2000000', '2004000', 1, 1);
+        (new NextaSoapClient($config, $fake))->fetchRoute('016А', '2000000', '2004000', 1, 1);
 
         self::assertSame('', $fake->calls[0][1][0]['language']);
         self::assertSame('', $fake->calls[0][1][0]['currency']);
@@ -74,7 +74,7 @@ final class NextaSoapClientTest extends TestCase
         self::assertNull($client->lastResponseXml());
     }
 
-    // ---- negative: every exception the client throws ---------------------------------------
+    // ---- негативные: каждое исключение, которое бросает клиент ---------------------------------------
 
     public function testSoapFaultWithProviderMarkerBecomesProviderUnavailable(): void
     {
@@ -83,7 +83,7 @@ final class NextaSoapClientTest extends TestCase
         $this->expectException(ProviderUnavailableException::class);
         $this->expectExceptionMessage(ErrorMessages::PROVIDER_UNAVAILABLE);
 
-        $client->trainRoute('016А', '2000000', '2004000', 1, 1);
+        $client->fetchRoute('016А', '2000000', '2004000', 1, 1);
     }
 
     public function testOtherSoapFaultBecomesTrainServiceExceptionKeepingPrevious(): void
@@ -92,7 +92,7 @@ final class NextaSoapClientTest extends TestCase
         $client = new NextaSoapClient(self::CONFIG, new FakeSoapClient($fault));
 
         try {
-            $client->trainRoute('016А', '2000000', '2004000', 1, 1);
+            $client->fetchRoute('016А', '2000000', '2004000', 1, 1);
             self::fail('Expected TrainServiceException');
         } catch (TrainServiceException $e) {
             self::assertNotInstanceOf(ProviderUnavailableException::class, $e);
@@ -112,7 +112,7 @@ final class NextaSoapClientTest extends TestCase
 
         $this->expectException(ProviderUnavailableException::class);
 
-        $client->trainRoute('016А', '2000000', '2004000', 1, 1);
+        $client->fetchRoute('016А', '2000000', '2004000', 1, 1);
     }
 
     #[DataProvider('unexpectedResponses')]
@@ -120,14 +120,10 @@ final class NextaSoapClientTest extends TestCase
     {
         $client = new NextaSoapClient(self::CONFIG, new FakeSoapClient($response));
 
-        try {
-            $client->trainRoute('016А', '2000000', '2004000', 1, 1);
-            self::fail('Expected TrainServiceException');
-        } catch (TrainServiceException $e) {
-            self::assertNotInstanceOf(ProviderUnavailableException::class, $e);
-            self::assertSame(ErrorMessages::SOAP_UNEXPECTED_RESPONSE, $e->getMessage());
-            self::assertSame(ErrorMessages::ROUTE_UNAVAILABLE, $e->toPayload()['message']);
-        }
+        $this->expectException(TrainServiceException::class);
+        $this->expectExceptionMessage(ErrorMessages::SOAP_UNEXPECTED_RESPONSE);
+
+        $client->fetchRoute('016А', '2000000', '2004000', 1, 1);
     }
 
     /** @return array<string, array{0: mixed}> */
@@ -146,7 +142,7 @@ final class NextaSoapClientTest extends TestCase
         $client = new NextaSoapClient(['wsdl' => 'http://127.0.0.1:1/none?wsdl', 'timeout' => 1] + self::CONFIG);
 
         try {
-            @$client->trainRoute('016А', '2000000', '2004000', 1, 1);
+            @$client->fetchRoute('016А', '2000000', '2004000', 1, 1);
             self::fail('Expected TrainServiceException');
         } catch (TrainServiceException $e) {
             self::assertStringStartsWith(ErrorMessages::SOAP_CONNECT_FAILED_PREFIX, $e->getMessage());

@@ -11,18 +11,19 @@ use SoapFault;
 final class NextaSoapClient implements TrainClientInterface
 {
     /**
-     * @param array<string, mixed> $config
-     * @param SoapClient|null $client ready-made client; created lazily from the WSDL when omitted (tests inject a fake)
+     * Инициализация.
      */
     public function __construct(private readonly array $config, private ?SoapClient $client = null)
     {
     }
 
-    public function trainRoute(string $train, string $from, string $to, int $day, int $month): object
+    /**
+     * Получение маршрута.
+     */
+    public function fetchRoute(string $train, string $from, string $to, int $day, int $month): object
     {
         $client = $this->client();
 
-        // The WSDL is rpc-style: parts (auth, train, travel_info) are passed positionally.
         $auth = [
             'login' => $this->config['login'],
             'psw' => $this->config['password'],
@@ -41,7 +42,6 @@ final class NextaSoapClient implements TrainClientInterface
                 throw ProviderUnavailableException::unavailable();
             }
 
-            // The service's own error ("no trains on this date", "invalid parameter"...) is meant for the user.
             $message = ErrorMessages::SOAP_FAULT_PREFIX . $e->getMessage();
 
             throw new TrainServiceException($message, $message, $e);
@@ -75,7 +75,6 @@ final class NextaSoapClient implements TrainClientInterface
         }
 
         $timeout = (int) ($this->config['timeout'] ?? 20);
-        // connection_timeout covers only the connect phase; this bounds the read phase too.
         ini_set('default_socket_timeout', (string) $timeout);
 
         try {
@@ -87,7 +86,6 @@ final class NextaSoapClient implements TrainClientInterface
                 'trace' => true,
             ]);
         } catch (SoapFault $e) {
-            // Connection errors can contain hosts and paths: details go to the log, the user gets a generic text.
             throw new TrainServiceException(
                 ErrorMessages::SOAP_CONNECT_FAILED_PREFIX . $e->getMessage(),
                 ErrorMessages::SOAP_CONNECT_FAILED_CLIENT,

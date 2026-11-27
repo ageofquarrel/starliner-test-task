@@ -7,10 +7,11 @@ namespace Tests\Support;
 use App\Services\Soap\TrainClientInterface;
 use Throwable;
 
-/** Stub of the SOAP client: replays a JSON fixture decoded to stdClass, exactly like SoapClient would return it. */
+/**
+ * Заглушка SOAP-клиента: отдаёт JSON-фикстуру, декодированную в stdClass, ровно так, как вернул бы SoapClient.
+ */
 final class FixtureTrainClient implements TrainClientInterface
 {
-    /** @var list<array<string, mixed>> */
     public array $calls = [];
 
     private function __construct(private readonly ?object $response, private readonly ?Throwable $failure)
@@ -34,7 +35,7 @@ final class FixtureTrainClient implements TrainClientInterface
         return new self($response, null);
     }
 
-    public function trainRoute(string $train, string $from, string $to, int $day, int $month): object
+    public function fetchRoute(string $train, string $from, string $to, int $day, int $month): object
     {
         $this->calls[] = compact('train', 'from', 'to', 'day', 'month');
 

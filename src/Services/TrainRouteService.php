@@ -14,6 +14,9 @@ use Psr\Log\LoggerInterface;
 
 final class TrainRouteService
 {
+    /**
+     * Инициализация.
+     */
     public function __construct(
         private readonly TrainClientInterface $client,
         private readonly LoggerInterface $logger,
@@ -21,6 +24,8 @@ final class TrainRouteService
     }
 
     /**
+     * Получения маршрута.
+     *
      * @throws TrainServiceException
      */
     public function getRoute(TrainRouteDTO $dto): TrainRoute
@@ -28,7 +33,7 @@ final class TrainRouteService
         $this->logger->info('train_route.request', $dto->toArray());
 
         try {
-            $raw = $this->client->trainRoute(
+            $raw = $this->client->fetchRoute(
                 $dto->train,
                 $dto->from,
                 $dto->to,
@@ -68,8 +73,8 @@ final class TrainRouteService
     }
 
     /**
-     * The provider can report its own failure inside a regular (non-Fault) response,
-     * e.g. in an error/note field, so the whole payload is inspected for the marker.
+     * Провайдер может сообщить о своей ошибке внутри обычного ответа (не SoapFault),
+     * например в поле error/note, поэтому маркер ищется во всём теле ответа.
      *
      * @throws TrainServiceException
      */

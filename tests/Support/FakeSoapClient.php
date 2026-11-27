@@ -7,15 +7,16 @@ namespace Tests\Support;
 use SoapClient;
 use Throwable;
 
-/** SoapClient stand-in: records the call made through the magic method and replays a response or a failure. */
+/**
+ * Подмена SoapClient: запоминает вызов через магический метод и воспроизводит ответ или ошибку.
+ */
 final class FakeSoapClient extends SoapClient
 {
-    /** @var list<array{0: string, 1: array<int, mixed>}> */
     public array $calls = [];
 
     public function __construct(private readonly mixed $response)
     {
-        // The parent constructor (WSDL loading) is deliberately not called.
+        // Конструктор родителя (загрузка WSDL) намеренно не вызывается.
     }
 
     public function __call(string $name, array $args): mixed

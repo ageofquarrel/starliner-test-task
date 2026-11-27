@@ -70,7 +70,6 @@
     }
 
     function isRealDate(day, month) {
-        // 2024 is a leap year, so 29 Feb is accepted (mirrors the backend check).
         var d = new Date(2024, month - 1, day);
         return d.getMonth() === month - 1 && d.getDate() === day;
     }

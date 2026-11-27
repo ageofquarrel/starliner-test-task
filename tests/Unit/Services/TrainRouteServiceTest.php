@@ -9,11 +9,13 @@ use App\Services\Soap\ProviderUnavailableException;
 use App\Services\Soap\TrainServiceException;
 use App\Services\TrainRouteService;
 use App\Support\ErrorMessages;
+use LogicException;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FixtureTrainClient;
+use Throwable;
 
 final class TrainRouteServiceTest extends TestCase
 {
@@ -23,8 +25,6 @@ final class TrainRouteServiceTest extends TestCase
     {
         $this->log = new TestHandler();
     }
-
-    // ---- positive -------------------------------------------------------------------------
 
     public function testReturnsParsedRouteAndPassesDtoToClient(): void
     {
@@ -58,13 +58,14 @@ final class TrainRouteServiceTest extends TestCase
         self::assertSame('016А', $this->log->getRecords()[0]->context['train']);
     }
 
-    // ---- negative: every exception the service throws ---------------------------------------
-
     public function testClientProviderUnavailableIsRethrownSameInstanceAndLogged(): void
     {
         $failure = ProviderUnavailableException::unavailable();
+        $service = $this->service(FixtureTrainClient::failing($failure));
 
-        $this->assertRethrown($failure);
+        $thrown = $this->thrownBy(fn () => $service->getRoute($this->dto()));
+
+        self::assertSame($failure, $thrown);
         self::assertTrue($this->log->hasErrorThatContains('train_route.failed'));
         self::assertSame(ProviderUnavailableException::class, $this->errorContext()['exception']);
     }
@@ -72,8 +73,11 @@ final class TrainRouteServiceTest extends TestCase
     public function testClientGenericServiceExceptionIsRethrownSameInstanceAndLogged(): void
     {
         $failure = new TrainServiceException('boom');
+        $service = $this->service(FixtureTrainClient::failing($failure));
 
-        $this->assertRethrown($failure);
+        $thrown = $this->thrownBy(fn () => $service->getRoute($this->dto()));
+
+        self::assertSame($failure, $thrown);
         self::assertTrue($this->log->hasErrorThatContains('train_route.failed'));
         self::assertSame('boom', $this->errorContext()['message']);
     }
@@ -82,10 +86,12 @@ final class TrainRouteServiceTest extends TestCase
     {
         $client = FixtureTrainClient::fromFixture('provider_unavailable_field');
 
+        $this->expectException(ProviderUnavailableException::class);
+        $this->expectExceptionMessage(ErrorMessages::PROVIDER_UNAVAILABLE);
+
         try {
             $this->service($client)->getRoute($this->dto());
-            self::fail('Expected ProviderUnavailableException');
-        } catch (ProviderUnavailableException $e) {
+        } finally {
             self::assertTrue($this->log->hasErrorThatContains('train_route.upstream_failure'));
             self::assertFalse($this->log->hasInfoThatContains('train_route.success'));
         }
@@ -93,12 +99,12 @@ final class TrainRouteServiceTest extends TestCase
 
     public function testEmptyResponseIsRejected(): void
     {
+        $this->expectException(TrainServiceException::class);
+        $this->expectExceptionMessage(ErrorMessages::SOAP_EMPTY_RESPONSE);
+
         try {
             $this->service(FixtureTrainClient::fromFixture('empty'))->getRoute($this->dto());
-            self::fail('Expected TrainServiceException');
-        } catch (TrainServiceException $e) {
-            self::assertNotInstanceOf(ProviderUnavailableException::class, $e);
-            self::assertSame(ErrorMessages::SOAP_EMPTY_RESPONSE, $e->getMessage());
+        } finally {
             self::assertTrue($this->log->hasErrorThatContains('train_route.upstream_failure'));
         }
     }
@@ -115,19 +121,20 @@ final class TrainRouteServiceTest extends TestCase
 
     public function testUnexpectedNonServiceExceptionIsNotSwallowed(): void
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
 
-        $this->service(FixtureTrainClient::failing(new \LogicException('bug')))->getRoute($this->dto());
+        $this->service(FixtureTrainClient::failing(new LogicException('bug')))->getRoute($this->dto());
     }
 
-    private function assertRethrown(TrainServiceException $failure): void
+    private function thrownBy(callable $action): Throwable
     {
         try {
-            $this->service(FixtureTrainClient::failing($failure))->getRoute($this->dto());
-            self::fail('Expected the client failure to propagate');
-        } catch (TrainServiceException $e) {
-            self::assertSame($failure, $e);
+            $action();
+        } catch (Throwable $e) {
+            return $e;
         }
+
+        self::fail('Expected the action to throw');
     }
 
     /** @return array<string, mixed> */

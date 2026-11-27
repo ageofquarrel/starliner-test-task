@@ -8,16 +8,17 @@ use App\Support\ErrorMessages;
 
 final class TrainRouteRequestValidator
 {
-    // Russian/Belarusian train numbers are 1-4 digits with an optional 1-3 letter suffix, e.g. "016А", "020У".
+    /**
+     * Номера поездов, например "016А", "020У".
+     */
     private const TRAIN_PATTERN = '/^[0-9]{1,4}[A-ZА-ЯЁ]{0,3}$/ui';
 
-    // Station codes as used by the Nexta rail service, e.g. 2000000 (Moscow), 2004000 (Saint Petersburg).
+    /**
+     * Коды станций, например 2000000 (Москва), 2004000 (Санкт-Петербург).
+    */
     private const STATION_PATTERN = '/^[0-9]{4,8}$/';
 
     /**
-     * @param array<string, mixed> $input
-     * @return array{train: string, from: string, to: string, day: int, month: int}
-     *
      * @throws ValidationException
      */
     public static function validate(array $input): array

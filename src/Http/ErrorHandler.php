@@ -10,15 +10,15 @@ use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
- * Turns anything that escaped the controllers into a response: HttpException keeps its own
- * status/headers, everything else is logged and becomes a generic 500 with no internals.
- * /api/* paths get JSON, other paths get HTML.
+ * Превращает всё, что не поймали контроллеры, в ответ: HttpException сохраняет свои
+ * статус и заголовки, всё остальное логируется и становится общей ошибкой 500 без подробностей.
+ * Пути /api/* получают JSON, остальные пути — HTML.
  */
 final class ErrorHandler
 {
     /**
-     * @param Closure(): LoggerInterface $loggerProvider resolved lazily: the app may have failed before it had a logger
-     * @param Closure(string): void|null $fallbackLog used when the logger itself is broken; error_log() by default
+     * @param Closure(): LoggerInterface $loggerProvider создаётся лениво: приложение могло упасть ещё до появления логгера
+     * @param Closure(string): void|null $fallbackLog используется, если сломан сам логгер; по умолчанию error_log()
      */
     public function __construct(
         private readonly Closure $loggerProvider,

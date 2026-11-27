@@ -13,7 +13,7 @@ use App\Support\ErrorMessages;
 use App\Validation\ValidationException;
 use PHPUnit\Framework\TestCase;
 
-/** How each exception is presented to the API client (status + JSON body). */
+/** Как каждое исключение показывается клиенту API (статус + тело JSON). */
 final class ClientFacingExceptionsTest extends TestCase
 {
     public function testValidationExceptionIs422WithFieldErrors(): void

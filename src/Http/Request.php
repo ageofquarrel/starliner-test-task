@@ -51,7 +51,7 @@ final class Request
         return $value === null ? null : (string) $value;
     }
 
-    /** @return array<string, mixed> decoded JSON request body, or [] when it is missing/invalid */
+    /** @return array<string, mixed> декодированное JSON-тело запроса или [], если оно отсутствует или некорректно */
     public function json(): array
     {
         return self::decodeJson($this->rawBody);

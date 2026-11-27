@@ -7,9 +7,9 @@ namespace App\Services\Soap;
 interface TrainClientInterface
 {
     /**
-     * Calls the "trainRoute" SOAP operation and returns the raw decoded response.
+     * Вызывает trainRoute SOAP операцию и возвращает сырой ответ.
      *
      * @throws TrainServiceException
      */
-    public function trainRoute(string $train, string $from, string $to, int $day, int $month): object;
+    public function fetchRoute(string $train, string $from, string $to, int $day, int $month): object;
 }

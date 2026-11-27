@@ -17,10 +17,15 @@ use App\Validation\TrainRouteRequestValidator;
 final class TrainController extends Controller
 {
     /**
+     * Сервис для получения и работы с маршрутами.
+     *
      * @var TrainRouteService
      */
     private readonly TrainRouteService $service;
 
+    /**
+     * Инициализация.
+     */
     public function __construct(View $view, Request $request, ?TrainRouteService $service = null)
     {
         parent::__construct($view, $request);
@@ -31,7 +36,9 @@ final class TrainController extends Controller
         );
     }
 
-    /** Unexpected errors are deliberately not caught here: public/index.php turns them into a logged JSON 500. */
+    /**
+     * Получение маршрута.
+     */
     public function route(): Response
     {
         try {
