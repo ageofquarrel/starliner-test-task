@@ -2,6 +2,7 @@
 .env
 /storage/cache/smarty/*
 !/storage/cache/smarty/.gitkeep
+/storage/cache/routes/
 /storage/logs/*
 !/storage/logs/.gitkeep
 /.phpunit.cache/

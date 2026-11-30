@@ -122,32 +122,6 @@ final class TrainControllerTest extends TestCase
         self::assertTrue($body['success']);
     }
 
-    #[DataProvider('malformedBodies')]
-    public function testMalformedOrEmptyBodiesGive422WithAllFieldErrorsAndNeverCallSoap(string $rawBody): void
-    {
-        $client = FixtureTrainClient::fromFixture('success_multi');
-
-        $response = $this->callRaw($client, $rawBody);
-
-        $body = json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame(ResponseCodesEnum::UnprocessableEntity, $response->status());
-        self::assertSame(['train', 'from', 'to', 'day', 'month'], array_keys($body['errors']));
-        self::assertSame([], $client->calls);
-    }
-
-    /** @return array<string, array{0: string}> */
-    public static function malformedBodies(): array
-    {
-        return [
-            'empty' => [''],
-            'whitespace' => ['   '],
-            'broken json' => ['{not json'],
-            'json string' => ['"string"'],
-            'empty array' => ['[]'],
-            'json null' => ['null'],
-        ];
-    }
-
     /**
      * @throws JsonException
      */
@@ -181,17 +155,153 @@ final class TrainControllerTest extends TestCase
         self::assertSame(\App\Support\ErrorMessages::PROVIDER_UNAVAILABLE, $body['message']);
     }
 
-    public function testServiceErrorTextFromSoapFaultReachesTheClient(): void
+    public function testSoapFaultTextDoesNotReachTheClient(): void
     {
-        $text = \App\Support\ErrorMessages::SOAP_FAULT_PREFIX . 'В запрашиваемую дату поездов нет.';
+        $fault = new \SoapFault('Server', 'internal host db01 exploded');
+        $client = new \App\Services\Soap\NextaSoapClient(
+            ['login' => 'l', 'password' => 'p', 'terminal' => 't', 'represent_id' => '1', 'wsdl' => 'x'],
+            new \Tests\Support\FakeSoapClient($fault),
+        );
 
+        [$status, $body] = $this->call($client, self::VALID);
+
+        self::assertSame(ResponseCodesEnum::BadGateway, $status);
+        self::assertSame(\App\Support\ErrorMessages::ROUTE_UNAVAILABLE, $body['message']);
+        self::assertStringNotContainsString('db01', json_encode($body, JSON_THROW_ON_ERROR));
+    }
+
+    private function soapClientFailingWith(string $message, string $code = '6240'): \App\Services\Soap\NextaSoapClient
+    {
+        return new \App\Services\Soap\NextaSoapClient(
+            ['login' => 'l', 'password' => 'p', 'terminal' => 't', 'represent_id' => '1', 'wsdl' => 'x'],
+            new \Tests\Support\FakeSoapClient(new \SoapFault($code, $message)),
+        );
+    }
+
+    public function testUnknownDestinationFromProviderHighlightsTheArrivalField(): void
+    {
         [$status, $body] = $this->call(
-            FixtureTrainClient::failing(new TrainServiceException($text, $text)),
+            $this->soapClientFailingWith("Значение параметра 'request.Destination' не найдено в справочнике [request.Destination] (6240)"),
             self::VALID,
         );
 
-        self::assertSame(ResponseCodesEnum::BadGateway, $status);
-        self::assertSame($text, $body['message']);
+        self::assertSame(ResponseCodesEnum::UnprocessableEntity, $status);
+        self::assertSame(['to' => \App\Support\ErrorMessages::PROVIDER_TO_NOT_FOUND], $body['errors']);
+        self::assertSame(\App\Support\ErrorMessages::PROVIDER_REJECTED_INPUT, $body['message']);
+    }
+
+    public function testUnknownOriginFromProviderHighlightsTheDepartureField(): void
+    {
+        [$status, $body] = $this->call(
+            $this->soapClientFailingWith("Значение параметра 'request.Origin' не найдено в справочнике [request.Origin] (6240)"),
+            self::VALID,
+        );
+
+        self::assertSame(ResponseCodesEnum::UnprocessableEntity, $status);
+        self::assertSame(['from'], array_keys($body['errors']));
+    }
+
+    public function testInvalidTrainNumberFromProviderHighlightsTheTrainField(): void
+    {
+        [$status, $body] = $this->call(
+            $this->soapClientFailingWith("Некорректное значение параметра(ов) 'request.TrainNumber' [request.TrainNumber] (6240)"),
+            ['train' => '9999'] + self::VALID,
+        );
+
+        self::assertSame(ResponseCodesEnum::UnprocessableEntity, $status);
+        self::assertSame(['train'], array_keys($body['errors']));
+    }
+
+    public function testNonexistentTrainGives404WithClearMessage(): void
+    {
+        [$status, $body] = $this->call(
+            $this->soapClientFailingWith('Операция завершилась неуспешно на стороне поставщика услуг.  (6240)'),
+            ['train' => '777Я'] + self::VALID,
+        );
+
+        self::assertSame(ResponseCodesEnum::NotFound, $status);
+        self::assertSame(\App\Support\ErrorMessages::TRAIN_NOT_FOUND, $body['message']);
+    }
+
+    public function testNonJsonContentTypeIsRejectedWith415AndNeverCallsSoap(): void
+    {
+        $client = FixtureTrainClient::fromFixture('success_multi');
+
+        foreach ([null, 'text/plain', 'application/x-www-form-urlencoded', 'application/jsonp'] as $type) {
+            try {
+                $this->callRaw($client, json_encode(self::VALID, JSON_THROW_ON_ERROR), $type);
+                self::fail("Expected 415 for Content-Type " . var_export($type, true));
+            } catch (\App\Http\HttpException $e) {
+                self::assertSame(ResponseCodesEnum::UnsupportedMediaType, $e->status());
+            }
+        }
+
+        self::assertSame([], $client->calls);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function brokenBodies(): array
+    {
+        return [
+            'empty' => [''],
+            'whitespace' => ["  \n"],
+            'broken json' => ['{"train": '],
+            'plain text' => ['train=016A'],
+            'json string' => ['"016A"'],
+            'json number' => ['123'],
+            'json list' => ['[1,2,3]'],
+            'empty list' => ['[]'],
+            'null' => ['null'],
+        ];
+    }
+
+    #[DataProvider('brokenBodies')]
+    public function testInvalidJsonBodyGives400AndNeverCallsSoap(string $body): void
+    {
+        $client = FixtureTrainClient::fromFixture('success_multi');
+
+        try {
+            $this->callRaw($client, $body);
+            self::fail('Expected 400');
+        } catch (\App\Http\HttpException $e) {
+            self::assertSame(ResponseCodesEnum::BadRequest, $e->status());
+            self::assertSame(\App\Support\ErrorMessages::INVALID_JSON, $e->getMessage());
+        }
+
+        self::assertSame([], $client->calls);
+    }
+
+    public function testEmptyJsonObjectIsValidJsonSoItGets422NotBadRequest(): void
+    {
+        $client = FixtureTrainClient::fromFixture('success_multi');
+
+        $response = $this->callRaw($client, '{}');
+
+        $body = json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(ResponseCodesEnum::UnprocessableEntity, $response->status());
+        self::assertSame(['train', 'from', 'to', 'day', 'month'], array_keys($body['errors']));
+        self::assertSame([], $client->calls);
+    }
+
+    public function testLatinLookalikeTrainNumberReachesSoapInCyrillic(): void
+    {
+        $client = FixtureTrainClient::fromFixture('success_multi');
+
+        $this->call($client, ['train' => '016a'] + self::VALID);
+
+        self::assertSame('016А', $client->calls[0]['train']);
+        self::assertSame("016\u{0410}", $client->calls[0]['train']);
+    }
+
+    public function testJsonContentTypeWithCharsetIsAccepted(): void
+    {
+        $response = $this->callRaw(
+            FixtureTrainClient::fromFixture('success_multi'),
+            json_encode(self::VALID, JSON_THROW_ON_ERROR),
+            'Application/JSON; charset=utf-8',
+        );
+
+        self::assertSame(ResponseCodesEnum::Ok, $response->status());
     }
 
     public function testResponseIsJsonWithUtf8Content(): void
@@ -205,18 +315,18 @@ final class TrainControllerTest extends TestCase
     }
 
     /** @param array<string, mixed> $payload @return array{0: ResponseCodesEnum, 1: array<string, mixed>} */
-    private function call(FixtureTrainClient $client, array $payload): array
+    private function call(\App\Services\Soap\TrainClientInterface $client, array $payload): array
     {
         $response = $this->callRaw($client, json_encode($payload, JSON_THROW_ON_ERROR));
 
         return [$response->status(), json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR)];
     }
 
-    private function callRaw(FixtureTrainClient $client, string $rawBody): \App\Http\Response
+    private function callRaw(\App\Services\Soap\TrainClientInterface $client, string $rawBody, ?string $contentType = 'application/json'): \App\Http\Response
     {
         $controller = new TrainController(
             new View(sys_get_temp_dir()),
-            new Request('POST', '/api/train-route', [], $rawBody),
+            new Request('POST', '/api/train-route', [], $rawBody, $contentType === null ? [] : ['Content-Type' => $contentType]),
             new TrainRouteService($client, new NullLogger()),
         );
 

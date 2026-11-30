@@ -1,12 +1,33 @@
 <?php
 
+declare(strict_types=1);
+
+/**
+ * Обязательные параметры не имеют значений по умолчанию: без них приложение
+ * падает с понятной ошибкой (в лог), а не работает с зашитыми в код учётными данными.
+ */
+$env = static function (string $name): string {
+    $value = $_ENV[$name] ?? getenv($name);
+
+    return is_string($value) ? trim($value) : '';
+};
+
+$required = ['NEXTA_WSDL', 'NEXTA_LOGIN', 'NEXTA_PASSWORD', 'NEXTA_TERMINAL', 'NEXTA_REPRESENT_ID'];
+$missing = array_values(array_filter($required, static fn (string $name): bool => $env($name) === ''));
+
+if ($missing !== []) {
+    throw new RuntimeException('Не заданы обязательные переменные окружения: ' . implode(', ', $missing) . '. См. .env.example.');
+}
+
 return [
-    'wsdl' => ($_ENV['NEXTA_WSDL'] ?? '') ?: 'https://test.nexta.systems/Api/connect/Soap/Train/1.1.7?wsdl',
-    'login' => ($_ENV['NEXTA_LOGIN'] ?? '') ?: 'test',
-    'password' => ($_ENV['NEXTA_PASSWORD'] ?? '') ?: 'bYKoDO2it',
-    'terminal' => ($_ENV['NEXTA_TERMINAL'] ?? '') ?: 'htk_test',
-    'represent_id' => ($_ENV['NEXTA_REPRESENT_ID'] ?? '') ?: '22400',
-    'language' => $_ENV['NEXTA_LANGUAGE'] ?? '',
-    'currency' => $_ENV['NEXTA_CURRENCY'] ?? '',
-    'timeout' => ((int) ($_ENV['NEXTA_TIMEOUT'] ?? 0)) ?: 20,
+    'wsdl' => $env('NEXTA_WSDL'),
+    'login' => $env('NEXTA_LOGIN'),
+    'password' => $env('NEXTA_PASSWORD'),
+    'terminal' => $env('NEXTA_TERMINAL'),
+    'represent_id' => $env('NEXTA_REPRESENT_ID'),
+    'language' => $env('NEXTA_LANGUAGE'),
+    'currency' => $env('NEXTA_CURRENCY'),
+    'timeout' => ((int) $env('NEXTA_TIMEOUT')) ?: 20,
+    // Время жизни кеша маршрутов в секундах; 0 — кеш выключен.
+    'cache_ttl' => $env('NEXTA_CACHE_TTL') === '' ? 300 : max(0, (int) $env('NEXTA_CACHE_TTL')),
 ];

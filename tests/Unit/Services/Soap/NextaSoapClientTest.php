@@ -99,9 +99,9 @@ final class NextaSoapClientTest extends TestCase
             self::assertSame(ErrorMessages::SOAP_FAULT_PREFIX . 'Invalid credentials', $e->getMessage());
             self::assertSame($fault, $e->getPrevious());
             self::assertSame(
-                ['success' => false, 'message' => ErrorMessages::SOAP_FAULT_PREFIX . 'Invalid credentials'],
+                ['success' => false, 'message' => ErrorMessages::ROUTE_UNAVAILABLE],
                 $e->toPayload(),
-                'the service error text must reach the user',
+                'the provider error text must stay in the log and not reach the user',
             );
         }
     }

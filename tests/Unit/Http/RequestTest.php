@@ -62,6 +62,76 @@ final class RequestTest extends TestCase
         self::assertSame('/api/train-route', $request->path());
     }
 
+    /** @return array<string, array{0: string, 1: ?array}> */
+    public static function parseJsonCases(): array
+    {
+        return [
+            'object' => ['{"a":1}', ['a' => 1]],
+            'empty object' => ['{}', []],
+            'nested' => ['{"a":{"b":[1]}}', ['a' => ['b' => [1]]]],
+            'empty' => ['', null],
+            'spaces' => ['   ', null],
+            'broken' => ['{"a":', null],
+            'list' => ['[1]', null],
+            'empty list' => ['[]', null],
+            'string' => ['"x"', null],
+            'number' => ['1', null],
+            'null' => ['null', null],
+            'true' => ['true', null],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('parseJsonCases')]
+    public function testParseJsonIsStrict(string $raw, ?array $expected): void
+    {
+        self::assertSame($expected, (new Request('POST', '/', [], $raw))->parseJson());
+    }
+
+    public function testHeaderLookupIsCaseInsensitive(): void
+    {
+        $request = new Request('POST', '/', [], '', ['Content-Type' => 'application/json']);
+
+        self::assertSame('application/json', $request->header('content-type'));
+        self::assertNull($request->header('X-Missing'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('contentTypes')]
+    public function testIsJson(?string $type, bool $expected): void
+    {
+        $request = new Request('POST', '/', [], '', $type === null ? [] : ['Content-Type' => $type]);
+
+        self::assertSame($expected, $request->isJson());
+    }
+
+    /** @return array<string, array{0: ?string, 1: bool}> */
+    public static function contentTypes(): array
+    {
+        return [
+            'plain json' => ['application/json', true],
+            'with charset' => ['application/json; charset=utf-8', true],
+            'mixed case' => ['Application/JSON', true],
+            'text/plain' => ['text/plain', false],
+            'form' => ['application/x-www-form-urlencoded', false],
+            'lookalike' => ['application/jsonp', false],
+            'empty' => ['', false],
+            'missing' => [null, false],
+        ];
+    }
+
+    public function testFromGlobalsReadsContentType(): void
+    {
+        $backup = $_SERVER;
+        $_SERVER['CONTENT_TYPE'] = 'application/json';
+
+        try {
+            $request = Request::fromGlobals();
+        } finally {
+            $_SERVER = $backup;
+        }
+
+        self::assertTrue($request->isJson());
+    }
+
     public function testQueryStringAccessor(): void
     {
         $request = new Request('GET', '/', ['page' => 2]);

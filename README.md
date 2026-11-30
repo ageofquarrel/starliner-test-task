@@ -53,7 +53,15 @@ php -S localhost:8000 -t public public/router.php
 
 - `NEXTA_WSDL`, `NEXTA_LOGIN`, `NEXTA_PASSWORD`, `NEXTA_TERMINAL`, `NEXTA_REPRESENT_ID`,
   `NEXTA_LANGUAGE`, `NEXTA_CURRENCY`, `NEXTA_TIMEOUT` — доступ к SOAP-сервису Nexta.
-  По умолчанию используются тестовые креды, выданные для этой задачи.
+  `NEXTA_WSDL`, `NEXTA_LOGIN`, `NEXTA_PASSWORD`, `NEXTA_TERMINAL`, `NEXTA_REPRESENT_ID`
+  обязательны и значений по умолчанию в коде не имеют (тестовые креды из ТЗ уже прописаны
+  в `.env.example`, достаточно `cp .env.example .env`): если что-то не задано,
+  приложение вернёт 500, а в лог попадёт список недостающих переменных.
+- `NEXTA_CACHE_TTL` — время жизни файлового кеша маршрутов в секундах (по умолчанию 300,
+  `0` — выключить). Кеш лежит в `storage/cache/routes`.
+
+API `POST /api/train-route` принимает только `Content-Type: application/json`
+(иначе 415), а nginx ограничивает частоту запросов с одного IP (см. `default.conf`).
 
 ## Тесты
 

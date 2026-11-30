@@ -8,6 +8,19 @@ use App\Support\ErrorMessages;
 
 final class Response
 {
+    /**
+     * Заголовки безопасности по умолчанию. Задаются в приложении, а не только в nginx,
+     * чтобы работали и со встроенным сервером (php -S). Явно заданные заголовки ответа имеют приоритет.
+     * Инлайновых скриптов и стилей в шаблонах нет, поэтому CSP строгий.
+     */
+    public const array SECURITY_HEADERS = [
+        'Content-Security-Policy' => "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
+        'X-Content-Type-Options' => 'nosniff',
+        'X-Frame-Options' => 'DENY',
+        'Referrer-Policy' => 'no-referrer',
+        'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), payment=()',
+    ];
+
     public function __construct(
         private readonly string $body,
         private readonly ResponseCodesEnum $status = ResponseCodesEnum::Ok,
@@ -57,11 +70,18 @@ final class Response
         return new self($this->body, $this->status, [...$this->headers, ...$headers]);
     }
 
+    /** @return array<string, string> заголовки, фактически отправляемые клиенту */
+    public function finalHeaders(): array
+    {
+        return [...self::SECURITY_HEADERS, ...$this->headers];
+    }
+
     public function send(): void
     {
         http_response_code($this->status->value);
+        header_remove('X-Powered-By');
 
-        foreach ($this->headers as $name => $value) {
+        foreach ($this->finalHeaders() as $name => $value) {
             header("{$name}: {$value}");
         }
 

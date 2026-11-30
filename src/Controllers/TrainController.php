@@ -8,10 +8,14 @@ use App\Core\App;
 use App\Core\View;
 use App\DTO\TrainRouteDTO;
 use App\Http\ClientFacingException;
+use App\Http\HttpException;
 use App\Http\Request;
 use App\Http\Response;
+use App\Http\ResponseCodesEnum;
 use App\Services\Soap\NextaSoapClient;
+use App\Services\Cache\FileRouteCache;
 use App\Services\TrainRouteService;
+use App\Support\ErrorMessages;
 use App\Validation\TrainRouteRequestValidator;
 
 final class TrainController extends Controller
@@ -30,9 +34,19 @@ final class TrainController extends Controller
     {
         parent::__construct($view, $request);
 
-        $this->service = $service ?? new TrainRouteService(
-            new NextaSoapClient(App::instance()->config('nexta')),
-            App::instance()->logger(),
+        $this->service = $service ?? $this->createService();
+    }
+
+    private function createService(): TrainRouteService
+    {
+        $app = App::instance();
+        $config = $app->config('nexta');
+        $ttl = (int) $config['cache_ttl'];
+
+        return new TrainRouteService(
+            new NextaSoapClient($config),
+            $app->logger(),
+            $ttl > 0 ? new FileRouteCache($app->basePath('storage/cache/routes'), $ttl) : null,
         );
     }
 
@@ -41,9 +55,21 @@ final class TrainController extends Controller
      */
     public function route(): Response
     {
+        // Без этого форму на чужом сайте можно отправить как text/plain и тратить наш SOAP-доступ:
+        // application/json из браузера требует CORS preflight, который мы не разрешаем.
+        if (!$this->request->isJson()) {
+            throw new HttpException(ResponseCodesEnum::UnsupportedMediaType, ErrorMessages::UNSUPPORTED_MEDIA_TYPE);
+        }
+
+        $input = $this->request->parseJson();
+
+        if ($input === null) {
+            throw new HttpException(ResponseCodesEnum::BadRequest, ErrorMessages::INVALID_JSON);
+        }
+
         try {
             $dto = TrainRouteDTO::fromArray(
-                TrainRouteRequestValidator::validate($this->request->json())
+                TrainRouteRequestValidator::validate($input)
             );
 
             $route = $this->service->getRoute($dto);

@@ -7,8 +7,10 @@ namespace App\Http;
 enum ResponseCodesEnum: int
 {
     case Ok = 200;
+    case BadRequest = 400;
     case NotFound = 404;
     case MethodNotAllowed = 405;
+    case UnsupportedMediaType = 415;
     case UnprocessableEntity = 422;
     case InternalServerError = 500;
     case BadGateway = 502;

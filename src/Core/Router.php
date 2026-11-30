@@ -23,7 +23,10 @@ final class Router
      */
     public function dispatch(Request $request): array
     {
-        foreach (($this->routes[$request->method()] ?? []) as $pattern => $handler) {
+        // HEAD обрабатывается как GET (тело отбрасывает веб-сервер).
+        $method = $request->method() === 'HEAD' ? 'GET' : $request->method();
+
+        foreach (($this->routes[$method] ?? []) as $pattern => $handler) {
             $params = $this->match($pattern, $request->path());
 
             if ($params !== null) {
@@ -52,6 +55,10 @@ final class Router
                     break;
                 }
             }
+        }
+
+        if (in_array('GET', $allowed, true)) {
+            $allowed[] = 'HEAD';
         }
 
         return $allowed;

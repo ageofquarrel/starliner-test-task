@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\DTO\TrainRouteDTO;
 use App\Models\TrainRoute;
+use App\Services\Cache\RouteCache;
 use App\Services\Soap\ProviderUnavailableException;
 use App\Services\Soap\TrainClientInterface;
 use App\Services\Soap\TrainServiceException;
@@ -20,6 +21,7 @@ final class TrainRouteService
     public function __construct(
         private readonly TrainClientInterface $client,
         private readonly LoggerInterface $logger,
+        private readonly ?RouteCache $cache = null,
     ) {
     }
 
@@ -32,6 +34,15 @@ final class TrainRouteService
     {
         $this->logger->info('train_route.request', $dto->toArray());
 
+        $cacheKey = json_encode($dto->toArray(), JSON_THROW_ON_ERROR);
+        $cached = $this->cache?->get($cacheKey);
+
+        if ($cached !== null) {
+            $this->logger->info('train_route.cache_hit', ['train' => $dto->train]);
+
+            return new TrainRoute($cached);
+        }
+
         try {
             $raw = $this->client->fetchRoute(
                 $dto->train,
@@ -41,10 +52,12 @@ final class TrainRouteService
                 $dto->month,
             );
         } catch (TrainServiceException $e) {
-            $this->logger->error('train_route.failed', [
+            // Ошибки во входных данных (4xx) — не сбой интеграции, поэтому warning, а не error.
+            $this->logger->log($e->httpStatus()->value < 500 ? 'warning' : 'error', 'train_route.failed', [
                 'train' => $dto->train,
                 'exception' => $e::class,
                 'message' => $e->getMessage(),
+                'status' => $e->httpStatus()->value,
             ]);
 
             throw $e;
@@ -63,6 +76,9 @@ final class TrainRouteService
         }
 
         $route = TrainRoute::fromSoapResponse($raw);
+
+        // Кешируются только успешные ответы, прошедшие проверку выше (не ошибки и не «поставщик недоступен»).
+        $this->cache?->set($cacheKey, $route->toArray());
 
         $this->logger->info('train_route.success', [
             'train' => $dto->train,

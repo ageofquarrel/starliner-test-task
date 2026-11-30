@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Services;
 
 use App\DTO\TrainRouteDTO;
+use App\Services\Cache\FileRouteCache;
 use App\Services\Soap\ProviderUnavailableException;
 use App\Services\Soap\TrainServiceException;
 use App\Services\TrainRouteService;
@@ -20,6 +21,9 @@ use Throwable;
 final class TrainRouteServiceTest extends TestCase
 {
     private TestHandler $log;
+
+    /** @var list<string> */
+    private array $cacheDirs = [];
 
     protected function setUp(): void
     {
@@ -48,6 +52,79 @@ final class TrainRouteServiceTest extends TestCase
         self::assertCount(1, $route->routes()[0]['stops']);
     }
 
+    public function testSecondIdenticalRequestIsServedFromCache(): void
+    {
+        $cache = $this->cache();
+        $client = FixtureTrainClient::fromFixture('success_multi');
+        $service = new TrainRouteService($client, new Logger('t', [$this->log]), $cache);
+
+        $first = $service->getRoute($this->dto());
+        $second = $service->getRoute($this->dto());
+
+        self::assertCount(1, $client->calls, 'SOAP must be called only once');
+        self::assertSame($first->toArray(), $second->toArray());
+        self::assertTrue($this->log->hasInfoThatContains('train_route.cache_hit'));
+    }
+
+    public function testDifferentParametersAreNotSharedInCache(): void
+    {
+        $client = FixtureTrainClient::fromFixture('success_multi');
+        $service = new TrainRouteService($client, new Logger('t', [$this->log]), $this->cache());
+
+        $service->getRoute($this->dto());
+        $service->getRoute(new TrainRouteDTO('016А', '2000000', '2004000', 2, 2));
+
+        self::assertCount(2, $client->calls);
+    }
+
+    public function testFailuresAreNeverCached(): void
+    {
+        $cache = $this->cache();
+        $failing = FixtureTrainClient::failing(ProviderUnavailableException::unavailable());
+
+        try {
+            (new TrainRouteService($failing, new Logger('t', [$this->log]), $cache))->getRoute($this->dto());
+        } catch (TrainServiceException) {
+        }
+
+        $ok = FixtureTrainClient::fromFixture('success_multi');
+        (new TrainRouteService($ok, new Logger('t', [$this->log]), $cache))->getRoute($this->dto());
+
+        self::assertCount(1, $ok->calls);
+    }
+
+    public function testOutageInsideNormalResponseIsNotCached(): void
+    {
+        $cache = $this->cache();
+        $outage = FixtureTrainClient::fromFixture('provider_unavailable_field');
+
+        try {
+            (new TrainRouteService($outage, new Logger('t', [$this->log]), $cache))->getRoute($this->dto());
+        } catch (ProviderUnavailableException) {
+        }
+
+        $ok = FixtureTrainClient::fromFixture('success_multi');
+        (new TrainRouteService($ok, new Logger('t', [$this->log]), $cache))->getRoute($this->dto());
+
+        self::assertCount(1, $ok->calls);
+    }
+
+    private function cache(): FileRouteCache
+    {
+        $dir = sys_get_temp_dir() . '/svc_cache_' . bin2hex(random_bytes(4));
+        $this->cacheDirs[] = $dir;
+
+        return new FileRouteCache($dir, 60);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->cacheDirs as $dir) {
+            array_map('unlink', glob($dir . '/*') ?: []);
+            @rmdir($dir);
+        }
+    }
+
     public function testLogsRequestAndSuccess(): void
     {
         $this->service(FixtureTrainClient::fromFixture('success_multi'))->getRoute($this->dto());
@@ -68,6 +145,21 @@ final class TrainRouteServiceTest extends TestCase
         self::assertSame($failure, $thrown);
         self::assertTrue($this->log->hasErrorThatContains('train_route.failed'));
         self::assertSame(ProviderUnavailableException::class, $this->errorContext()['exception']);
+    }
+
+    public function testUserInputErrorFromProviderIsLoggedAsWarningNotError(): void
+    {
+        $failure = new \App\Services\Soap\ProviderRejectedInputException('raw', ['to' => 'x']);
+
+        try {
+            $this->service(FixtureTrainClient::failing($failure))->getRoute($this->dto());
+            self::fail('Expected exception');
+        } catch (TrainServiceException $e) {
+            self::assertSame($failure, $e);
+        }
+
+        self::assertTrue($this->log->hasWarningThatContains('train_route.failed'));
+        self::assertFalse($this->log->hasRecords(Level::Error));
     }
 
     public function testClientGenericServiceExceptionIsRethrownSameInstanceAndLogged(): void

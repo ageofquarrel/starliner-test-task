@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Support\RequestIdProcessor;
 use Dotenv\Dotenv;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\WhatFailureGroupHandler;
@@ -23,7 +24,7 @@ final class App
     /** @var array<string, array<string, mixed>> */
     private array $configCache = [];
 
-    private function __construct(private readonly string $basePath)
+    private function __construct(private readonly string $basePath, private readonly string $requestId = '')
     {
         $this->loadEnv();
         $this->logger = $this->createLogger();
@@ -33,9 +34,9 @@ final class App
         self::$instance = $this;
     }
 
-    public static function create(string $basePath): self
+    public static function create(string $basePath, string $requestId = ''): self
     {
-        return new self($basePath);
+        return new self($basePath, $requestId);
     }
 
     public static function instance(): self
@@ -91,6 +92,11 @@ final class App
         }
 
         $logger = new Monolog('app');
+
+        if ($this->requestId !== '') {
+            $logger->pushProcessor(new RequestIdProcessor($this->requestId));
+        }
+
         // Сломанный лог-файл никогда не должен ронять запрос.
         $logger->pushHandler(new WhatFailureGroupHandler([new StreamHandler($logDir . '/app.log', Level::Debug)]));
 

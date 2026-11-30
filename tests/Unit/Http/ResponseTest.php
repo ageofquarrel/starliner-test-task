@@ -34,6 +34,33 @@ final class ResponseTest extends TestCase
         self::assertIsArray($decoded);
     }
 
+    public function testFinalHeadersContainSecurityHeaders(): void
+    {
+        $headers = Response::html('x')->finalHeaders();
+
+        self::assertSame("default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'", $headers['Content-Security-Policy']);
+        self::assertSame('nosniff', $headers['X-Content-Type-Options']);
+        self::assertSame('DENY', $headers['X-Frame-Options']);
+        self::assertSame('no-referrer', $headers['Referrer-Policy']);
+        self::assertStringContainsString('geolocation=()', $headers['Permissions-Policy']);
+        self::assertSame('text/html; charset=utf-8', $headers['Content-Type']);
+    }
+
+    public function testSecurityHeadersApplyToJsonAndErrorResponsesToo(): void
+    {
+        foreach ([Response::json([]), Response::notFound(), Response::json([], ResponseCodesEnum::InternalServerError)] as $response) {
+            self::assertArrayHasKey('Content-Security-Policy', $response->finalHeaders());
+            self::assertArrayHasKey('X-Frame-Options', $response->finalHeaders());
+        }
+    }
+
+    public function testExplicitHeaderWinsOverSecurityDefault(): void
+    {
+        $headers = Response::html('x')->withHeaders(['X-Frame-Options' => 'SAMEORIGIN'])->finalHeaders();
+
+        self::assertSame('SAMEORIGIN', $headers['X-Frame-Options']);
+    }
+
     public function testWithHeadersMergesAndDoesNotMutateTheOriginal(): void
     {
         $original = Response::json([]);

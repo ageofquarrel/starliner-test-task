@@ -8,6 +8,8 @@ final class ErrorMessages
 {
     public const NOT_FOUND = 'Not found';
     public const METHOD_NOT_ALLOWED = 'Method not allowed';
+    public const UNSUPPORTED_MEDIA_TYPE = 'Запрос должен быть отправлен с Content-Type: application/json.';
+    public const INVALID_JSON = 'Тело запроса должно быть корректным JSON-объектом.';
     public const INTERNAL_ERROR = 'Внутренняя ошибка сервера.';
     public const VALIDATION_FAILED = 'Validation failed.';
     public const FORM_INVALID = 'Проверьте правильность заполнения формы.';
@@ -26,6 +28,15 @@ final class ErrorMessages
     public const ROUTE_UNAVAILABLE = 'Не удалось получить маршрут поезда. Попробуйте повторить запрос позже.';
     public const SOAP_CONNECT_FAILED_PREFIX = 'Не удалось подключиться к сервису расписаний: ';
     public const SOAP_CONNECT_FAILED_CLIENT = 'Не удалось подключиться к сервису расписаний. Попробуйте повторить запрос позже.';
+    public const PROVIDER_REJECTED_INPUT = 'Сервис расписаний не принял запрос: проверьте выделенные поля.';
+    public const PROVIDER_FROM_NOT_FOUND = 'Станция отправления с таким кодом не найдена.';
+    public const PROVIDER_FROM_INVALID = 'Сервис расписаний не принимает такой код станции отправления.';
+    public const PROVIDER_TO_NOT_FOUND = 'Станция прибытия с таким кодом не найдена.';
+    public const PROVIDER_TO_INVALID = 'Сервис расписаний не принимает такой код станции прибытия.';
+    public const PROVIDER_TRAIN_NOT_FOUND = 'Поезд с таким номером не найден.';
+    public const PROVIDER_TRAIN_INVALID = 'Сервис расписаний не принимает такой номер поезда.';
+    public const TRAIN_NOT_FOUND = 'Маршрут не найден: проверьте номер поезда и дату отправления.';
+    public const PROVIDER_MESSAGE_PREFIX = 'Сервис расписаний: ';
     public const SOAP_FAULT_PREFIX = 'Ошибка сервиса расписаний: ';
     public const SOAP_UNEXPECTED_RESPONSE = 'Сервис расписаний вернул неожиданный ответ.';
     public const SOAP_EMPTY_RESPONSE = 'Сервис расписаний вернул пустой ответ.';

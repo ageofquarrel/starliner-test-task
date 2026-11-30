@@ -11,7 +11,16 @@ final class TrainRouteRequestValidator
     /**
      * Номера поездов, например "016А", "020У".
      */
-    private const TRAIN_PATTERN = '/^[0-9]{1,4}[A-ZА-ЯЁ]{0,3}$/ui';
+    private const TRAIN_PATTERN = '/^[0-9]{1,4}[А-ЯЁ]{0,3}$/u';
+
+    /**
+     * Латинские буквы, неотличимые от кириллических. Поезда в базе — с кириллицей (016А),
+     * а пользователь легко вводит латиницу. Остальные латинские буквы двойников не имеют и отклоняются.
+     */
+    public const LATIN_TO_CYRILLIC = [
+        'A' => 'А', 'B' => 'В', 'C' => 'С', 'E' => 'Е', 'H' => 'Н', 'K' => 'К',
+        'M' => 'М', 'O' => 'О', 'P' => 'Р', 'T' => 'Т', 'X' => 'Х', 'Y' => 'У',
+    ];
 
     /**
      * Коды станций, например 2000000 (Москва), 2004000 (Санкт-Петербург).
@@ -30,6 +39,8 @@ final class TrainRouteRequestValidator
         $to = self::str($input['to'] ?? null);
         $day = self::int($input['day'] ?? null);
         $month = self::int($input['month'] ?? null);
+
+        $train = self::normalizeTrain($train);
 
         if ($train === '') {
             $errors['train'] = ErrorMessages::TRAIN_REQUIRED;
@@ -72,12 +83,17 @@ final class TrainRouteRequestValidator
         }
 
         return [
-            'train' => mb_strtoupper($train),
+            'train' => $train,
             'from' => $from,
             'to' => $to,
             'day' => $day,
             'month' => $month,
         ];
+    }
+
+    private static function normalizeTrain(string $train): string
+    {
+        return strtr(mb_strtoupper($train), self::LATIN_TO_CYRILLIC);
     }
 
     private static function str(mixed $value): string

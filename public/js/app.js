@@ -1,7 +1,18 @@
 (function () {
     'use strict';
 
-    var TRAIN_PATTERN = /^[0-9]{1,4}[A-ZА-ЯЁ]{0,3}$/i;
+    var TRAIN_PATTERN = /^[0-9]{1,4}[А-ЯЁ]{0,3}$/;
+    // Латинские двойники кириллических букв (как на бэкенде): 016A -> 016А.
+    var LATIN_TO_CYRILLIC = {
+        A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', K: 'К',
+        M: 'М', O: 'О', P: 'Р', T: 'Т', X: 'Х', Y: 'У',
+    };
+
+    function normalizeTrain(value) {
+        return value.toUpperCase().replace(/[A-Z]/g, function (ch) {
+            return LATIN_TO_CYRILLIC[ch] || ch;
+        });
+    }
     var STATION_PATTERN = /^[0-9]{4,8}$/;
 
     var form = document.getElementById('train-form');
@@ -21,7 +32,7 @@
     function validate() {
         var errors = {};
 
-        var train = fieldValue('train');
+        var train = normalizeTrain(fieldValue('train'));
         var from = fieldValue('from');
         var to = fieldValue('to');
         var day = fieldValue('day');
@@ -276,6 +287,11 @@
                 if (result.status === 422 && body.errors) {
                     showFieldErrors(body.errors);
                     showMessage(body.message || 'Проверьте правильность заполнения формы.', 'error');
+                    return;
+                }
+
+                if (result.status === 429) {
+                    showMessage(body.message || 'Слишком много запросов. Повторите попытку позже.', 'warning');
                     return;
                 }
 

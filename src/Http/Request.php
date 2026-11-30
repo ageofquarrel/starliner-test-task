@@ -11,6 +11,8 @@ final class Request
         private readonly string $path,
         private readonly array $query = [],
         private readonly string $rawBody = '',
+        /** @var array<string, string> */
+        private readonly array $headers = [],
     ) {
     }
 
@@ -25,6 +27,7 @@ final class Request
             $path,
             $_GET,
             file_get_contents('php://input') ?: '',
+            ['Content-Type' => (string) ($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '')],
         );
     }
 
@@ -51,10 +54,51 @@ final class Request
         return $value === null ? null : (string) $value;
     }
 
+    public function header(string $name): ?string
+    {
+        foreach ($this->headers as $key => $value) {
+            if (strcasecmp($key, $name) === 0) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /** Content-Type запроса — application/json (параметры вроде charset допустимы). */
+    public function isJson(): bool
+    {
+        $type = strtolower(trim(explode(';', (string) $this->header('Content-Type'))[0]));
+
+        return $type === 'application/json';
+    }
+
     /** @return array<string, mixed> декодированное JSON-тело запроса или [], если оно отсутствует или некорректно */
     public function json(): array
     {
         return self::decodeJson($this->rawBody);
+    }
+
+    /**
+     * Строгий разбор тела: null, если тело пустое, не является корректным JSON или не JSON-объект.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function parseJson(): ?array
+    {
+        if (trim($this->rawBody) === '') {
+            return null;
+        }
+
+        try {
+            if (!is_object(json_decode($this->rawBody, false, 512, JSON_THROW_ON_ERROR))) {
+                return null;
+            }
+
+            return json_decode($this->rawBody, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return null;
+        }
     }
 
     /** @return array<string, mixed> */

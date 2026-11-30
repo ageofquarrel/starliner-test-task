@@ -42,9 +42,8 @@ final class NextaSoapClient implements TrainClientInterface
                 throw ProviderUnavailableException::unavailable();
             }
 
-            $message = ErrorMessages::SOAP_FAULT_PREFIX . $e->getMessage();
-
-            throw new TrainServiceException($message, $message, $e);
+            // Сырой текст уходит только в лог; клиент получает понятное сообщение (см. ProviderErrorTranslator).
+            throw ProviderErrorTranslator::translate($e);
         }
 
         if (is_string($response) && ProviderUnavailableException::matches($response)) {

@@ -33,6 +33,24 @@ final class RouterTest extends TestCase
         self::assertSame(HomeController::class, $class);
     }
 
+    public function testHeadIsDispatchedToTheGetHandler(): void
+    {
+        [$class, $action] = $this->router()->dispatch(new Request('HEAD', '/'));
+
+        self::assertSame([HomeController::class, 'index'], [$class, $action]);
+    }
+
+    public function testHeadOnPostOnlyRouteIs405(): void
+    {
+        try {
+            $this->router()->dispatch(new Request('HEAD', '/api/train-route'));
+            self::fail('Expected HttpException');
+        } catch (HttpException $e) {
+            self::assertSame(ResponseCodesEnum::MethodNotAllowed, $e->status());
+            self::assertSame(['Allow' => 'POST'], $e->headers());
+        }
+    }
+
     public function testWrongMethodIs405WithAllowHeader(): void
     {
         try {
@@ -59,7 +77,7 @@ final class RouterTest extends TestCase
             self::fail('Expected HttpException');
         } catch (HttpException $e) {
             self::assertSame(ResponseCodesEnum::MethodNotAllowed, $e->status());
-            self::assertSame(['Allow' => 'GET'], $e->headers());
+            self::assertSame(['Allow' => 'GET, HEAD'], $e->headers());
             self::assertSame('Method not allowed', $e->getMessage());
         }
     }
