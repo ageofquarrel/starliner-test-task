@@ -4,23 +4,50 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Validation;
 
+use App\Exceptions\ValidationException;
 use App\Support\ErrorMessages;
 use App\Validation\TrainRouteRequestValidator;
-use App\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Латинские двойники кириллических букв в номере поезда (016A -> 016А).
+ * Тесты замены латинских двойников кириллицей в номере поезда (016A -> 016А).
+ *
  * Каждая латинская буква проверяется в обоих регистрах: либо нормализуется, либо отклоняется.
  */
 final class TrainNumberAlphabetTest extends TestCase
 {
-    private const LATIN_TWINS = 'ABCEHKMOPTXY';
-    private const CYRILLIC_TWINS = 'АВСЕНКМОРТХУ';
-    private const LATIN_WITHOUT_TWIN = 'DFGIJLNQRSUVWZ';
-    private const CYRILLIC_ALL = 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЁ';
+    /**
+     * Латинские буквы, у которых есть кириллический двойник.
+     *
+     * @var string
+     */
+    private const string LATIN_TWINS = 'ABCEHKMOPTXY';
 
+    /**
+     * Кириллические двойники в том же порядке, что и LATIN_TWINS.
+     *
+     * @var string
+     */
+    private const string CYRILLIC_TWINS = 'АВСЕНКМОРТХУ';
+
+    /**
+     * Латинские буквы без кириллического двойника.
+     *
+     * @var string
+     */
+    private const string LATIN_WITHOUT_TWIN = 'DFGIJLNQRSUVWZ';
+
+    /**
+     * Все кириллические буквы.
+     *
+     * @var string
+     */
+    private const string CYRILLIC_ALL = 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЁ';
+
+    /**
+     * Валидирует запрос с указанным номером поезда и остальными корректными полями.
+     */
     private function validate(string $train): array
     {
         return TrainRouteRequestValidator::validate([
@@ -28,7 +55,9 @@ final class TrainNumberAlphabetTest extends TestCase
         ]);
     }
 
-    /** @return array<string, array{0: string, 1: string}> */
+    /**
+     * Латинские буквы-двойники в обоих регистрах и соответствующие им кириллические буквы.
+     */
     public static function twinLetters(): array
     {
         $cases = [];
@@ -43,12 +72,18 @@ final class TrainNumberAlphabetTest extends TestCase
         return $cases;
     }
 
+    /**
+     * Латинский двойник заменяется кириллической буквой.
+     */
     #[DataProvider('twinLetters')]
     public function testLatinTwinIsNormalizedToCyrillic(string $latin, string $cyrillic): void
     {
         self::assertSame('016' . $cyrillic, $this->validate('016' . $latin)['train']);
     }
 
+    /**
+     * Номер с латинским двойником даёт тот же результат, что и с кириллической буквой.
+     */
     #[DataProvider('twinLetters')]
     public function testLatinTwinGivesTheSameResultAsTheCyrillicLetter(string $latin, string $cyrillic): void
     {
@@ -58,13 +93,18 @@ final class TrainNumberAlphabetTest extends TestCase
         );
     }
 
+    /**
+     * После нормализации в номере не остаётся латинских букв.
+     */
     #[DataProvider('twinLetters')]
     public function testNormalizedResultContainsNoLatinLetters(string $latin): void
     {
         self::assertDoesNotMatchRegularExpression('/[A-Za-z]/', $this->validate('016' . $latin)['train']);
     }
 
-    /** @return array<string, array{0: string}> */
+    /**
+     * Латинские буквы без кириллического двойника в обоих регистрах.
+     */
     public static function latinWithoutTwin(): array
     {
         $cases = [];
@@ -77,6 +117,9 @@ final class TrainNumberAlphabetTest extends TestCase
         return $cases;
     }
 
+    /**
+     * Латинская буква без кириллического двойника отклоняется.
+     */
     #[DataProvider('latinWithoutTwin')]
     public function testLatinLetterWithoutCyrillicTwinIsRejected(string $letter): void
     {
@@ -88,6 +131,9 @@ final class TrainNumberAlphabetTest extends TestCase
         }
     }
 
+    /**
+     * Латинская буква без двойника отклоняется, даже если рядом есть буква-двойник.
+     */
     #[DataProvider('latinWithoutTwin')]
     public function testLatinLetterWithoutTwinIsRejectedEvenNextToATwin(string $letter): void
     {
@@ -96,7 +142,9 @@ final class TrainNumberAlphabetTest extends TestCase
         $this->validate('016A' . $letter);
     }
 
-    /** @return array<string, array{0: string}> */
+    /**
+     * Все кириллические буквы в обоих регистрах.
+     */
     public static function cyrillicLetters(): array
     {
         $cases = [];
@@ -109,18 +157,27 @@ final class TrainNumberAlphabetTest extends TestCase
         return $cases;
     }
 
+    /**
+     * Любая кириллическая буква принимается и приводится к верхнему регистру.
+     */
     #[DataProvider('cyrillicLetters')]
     public function testEveryCyrillicLetterIsAcceptedAndUppercased(string $letter): void
     {
         self::assertSame('016' . mb_strtoupper($letter), $this->validate('016' . $letter)['train']);
     }
 
+    /**
+     * Буквенная часть из латиницы и кириллицы нормализуется побуквенно.
+     */
     public function testMixedScriptSuffixIsNormalizedLetterByLetter(): void
     {
         // латинская A + кириллическая У + латинская Y
         self::assertSame('016АУУ', $this->validate("016A\u{0423}y")['train']);
     }
 
+    /**
+     * Латинская O вместо нуля в цифровой части не нормализуется и отклоняется.
+     */
     public function testLatinTwinInTheDigitsPartIsStillRejected(): void
     {
         $this->expectException(ValidationException::class);
@@ -128,6 +185,9 @@ final class TrainNumberAlphabetTest extends TestCase
         $this->validate('O16А');
     }
 
+    /**
+     * Буквенная часть длиннее трёх букв отклоняется и после нормализации.
+     */
     public function testSuffixLongerThanThreeLettersIsRejectedAfterNormalization(): void
     {
         $this->expectException(ValidationException::class);
@@ -135,6 +195,9 @@ final class TrainNumberAlphabetTest extends TestCase
         $this->validate('016AAAA');
     }
 
+    /**
+     * Номер без букв остаётся валидным.
+     */
     public function testNumberWithoutLettersStillValid(): void
     {
         self::assertSame('016', $this->validate('016')['train']);

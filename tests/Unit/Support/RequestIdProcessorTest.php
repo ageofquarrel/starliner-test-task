@@ -9,8 +9,14 @@ use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Тесты добавления request_id в записи лога.
+ */
 final class RequestIdProcessorTest extends TestCase
 {
+    /**
+     * Каждая запись лога получает request_id.
+     */
     public function testEveryRecordGetsTheRequestId(): void
     {
         $handler = new TestHandler();

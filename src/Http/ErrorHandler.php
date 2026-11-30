@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Enums\ResponseCodesEnum;
+use App\Exceptions\HttpException;
 use App\Support\ErrorMessages;
 use Closure;
-use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
@@ -19,11 +20,30 @@ final class ErrorHandler
 {
     /**
      * Префикс путей API: для них ошибка отдаётся JSON-ом, для остальных — HTML.
+     *
+     * @var string
      */
     private const string API_PATH_PREFIX = '/api/';
 
+    /**
+     * Событие лога для необработанного исключения.
+     *
+     * @var string
+     */
     private const string LOG_EVENT = 'unhandled_exception';
+
+    /**
+     * Префикс строки в резервном логе, если сломан основной логгер.
+     *
+     * @var string
+     */
     private const string FALLBACK_LOG_PREFIX = '[unhandled] ';
+
+    /**
+     * Кодировка для экранирования сообщения в HTML-ответе.
+     *
+     * @var string
+     */
     private const string HTML_ENCODING = 'UTF-8';
 
     /**
@@ -46,7 +66,11 @@ final class ErrorHandler
 
         $this->log($e);
 
-        return $this->respond($request, ResponseCodesEnum::InternalServerError, ErrorMessages::INTERNAL_ERROR);
+        return $this->respond(
+            $request,
+            ResponseCodesEnum::InternalServerError,
+            ErrorMessages::INTERNAL_ERROR
+        );
     }
 
     /**

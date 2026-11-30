@@ -4,39 +4,83 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services\Soap;
 
-use App\Http\ResponseCodesEnum;
+use App\Enums\ResponseCodesEnum;
+use App\Exceptions\ProviderRejectedInputException;
+use App\Exceptions\TrainNotFoundException;
+use App\Exceptions\TrainServiceException;
 use App\Services\Soap\ProviderErrorTranslator;
-use App\Services\Soap\ProviderRejectedInputException;
-use App\Services\Soap\TrainNotFoundException;
-use App\Services\Soap\TrainServiceException;
 use App\Support\ErrorMessages;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SoapFault;
 
 /**
+ * Тесты перевода ошибок провайдера в понятные пользователю.
+ *
  * Тексты ошибок — дословные ответы test.nexta.systems (faultcode 6240), снятые вручную.
  */
 final class ProviderErrorTranslatorTest extends TestCase
 {
-    private const ORIGIN_NOT_FOUND = "Значение параметра 'request.Origin' не найдено в справочнике [request.Origin] (6240)";
-    private const DESTINATION_NOT_FOUND = "Значение параметра 'request.Destination' не найдено в справочнике [request.Destination] (6240)";
-    private const ORIGIN_INVALID = "Некорректное значение параметра(ов) 'request.Origin' [request.Origin] (6240)";
-    private const TRAIN_INVALID = "Некорректное значение параметра(ов) 'request.TrainNumber' [request.TrainNumber] (6240)";
-    private const OPERATION_FAILED = 'Операция завершилась неуспешно на стороне поставщика услуг.  (6240)';
+    /**
+     * Ответ провайдера: станция отправления не найдена в справочнике.
+     *
+     * @var string
+     */
+    private const string ORIGIN_NOT_FOUND = "Значение параметра 'request.Origin' не найдено в справочнике [request.Origin] (6240)";
 
     /**
-     * Лимит длины текста провайдера для клиента и суффикс обрезки (как в ProviderErrorTranslator).
+     * Ответ провайдера: станция прибытия не найдена в справочнике.
+     *
+     * @var string
+     */
+    private const string DESTINATION_NOT_FOUND = "Значение параметра 'request.Destination' не найдено в справочнике [request.Destination] (6240)";
+
+    /**
+     * Ответ провайдера: некорректный код станции отправления.
+     *
+     * @var string
+     */
+    private const string ORIGIN_INVALID = "Некорректное значение параметра(ов) 'request.Origin' [request.Origin] (6240)";
+
+    /**
+     * Ответ провайдера: некорректный номер поезда.
+     *
+     * @var string
+     */
+    private const string TRAIN_INVALID = "Некорректное значение параметра(ов) 'request.TrainNumber' [request.TrainNumber] (6240)";
+
+    /**
+     * Ответ провайдера на несуществующий поезд.
+     *
+     * @var string
+     */
+    private const string OPERATION_FAILED = 'Операция завершилась неуспешно на стороне поставщика услуг.  (6240)';
+
+    /**
+     * Лимит длины текста провайдера для клиента (как в ProviderErrorTranslator).
+     *
+     * @var int
      */
     private const int MAX_CLIENT_MESSAGE_LENGTH = 300;
+
+    /**
+     * Суффикс обрезанного текста (как в ProviderErrorTranslator).
+     *
+     * @var string
+     */
     private const string TRUNCATION_SUFFIX = '…';
 
+    /**
+     * Создаёт SoapFault с указанными текстом и кодом.
+     */
     private static function fault(string $message, string $code = '6240'): SoapFault
     {
         return new SoapFault($code, $message);
     }
 
-    /** @return array<string, array{0: string, 1: array<string, string>}> */
+    /**
+     * Ошибки провайдера по параметрам и ожидаемые ошибки по полям формы.
+     */
     public static function fieldFaults(): array
     {
         return [
@@ -59,6 +103,9 @@ final class ProviderErrorTranslatorTest extends TestCase
         ];
     }
 
+    /**
+     * Известная ошибка по параметру даёт 422 с ошибкой на нужном поле, исходный текст остаётся для лога.
+     */
     #[DataProvider('fieldFaults')]
     public function testKnownParameterFaultBecomes422WithFieldErrors(string $message, array $errors): void
     {
@@ -76,6 +123,9 @@ final class ProviderErrorTranslatorTest extends TestCase
         self::assertSame($fault, $e->getPrevious());
     }
 
+    /**
+     * Технические детали провайдера не попадают в ответ клиенту.
+     */
     #[DataProvider('fieldFaults')]
     public function testRawProviderTextNeverReachesTheClient(string $message): void
     {
@@ -85,6 +135,9 @@ final class ProviderErrorTranslatorTest extends TestCase
         self::assertStringNotContainsString('6240', $payload);
     }
 
+    /**
+     * «Операция завершилась неуспешно на стороне поставщика» означает, что поезд не найден (404).
+     */
     public function testOperationFailedMeansTrainNotFound(): void
     {
         $e = ProviderErrorTranslator::translate(self::fault(self::OPERATION_FAILED));
@@ -94,6 +147,9 @@ final class ProviderErrorTranslatorTest extends TestCase
         self::assertSame(['success' => false, 'message' => ErrorMessages::TRAIN_NOT_FOUND], $e->toPayload());
     }
 
+    /**
+     * Ошибка по неизвестному параметру не превращается в ошибку поля, клиент видит текст провайдера.
+     */
     public function testUnknownParameterInFieldFaultIsNotAFieldError(): void
     {
         $e = ProviderErrorTranslator::translate(
@@ -108,6 +164,9 @@ final class ProviderErrorTranslatorTest extends TestCase
         );
     }
 
+    /**
+     * Прочая бизнес-ошибка показывается текстом провайдера без технических хвостов.
+     */
     public function testOtherBusinessFaultShowsCleanedProviderText(): void
     {
         $e = ProviderErrorTranslator::translate(self::fault('В запрашиваемую дату поездов нет.  [request.Date] (6240)'));
@@ -119,6 +178,9 @@ final class ProviderErrorTranslatorTest extends TestCase
         );
     }
 
+    /**
+     * Слишком длинный текст ошибки обрезается.
+     */
     public function testVeryLongBusinessTextIsTruncated(): void
     {
         $e = ProviderErrorTranslator::translate(self::fault(str_repeat('а', 1000) . ' (6240)'));
@@ -129,6 +191,9 @@ final class ProviderErrorTranslatorTest extends TestCase
         );
     }
 
+    /**
+     * Если после очистки текст пустой, клиент получает общее сообщение.
+     */
     public function testBusinessFaultWithOnlyTechnicalTailFallsBackToGenericMessage(): void
     {
         $e = ProviderErrorTranslator::translate(self::fault('[request.X] (6240)'));
@@ -136,7 +201,9 @@ final class ProviderErrorTranslatorTest extends TestCase
         self::assertSame(ErrorMessages::ROUTE_UNAVAILABLE, $e->toPayload()['message']);
     }
 
-    /** @return array<string, array{0: string}> */
+    /**
+     * Коды технических (не бизнес) ошибок SOAP.
+     */
     public static function technicalFaultCodes(): array
     {
         return [
@@ -148,6 +215,9 @@ final class ProviderErrorTranslatorTest extends TestCase
         ];
     }
 
+    /**
+     * Технические ошибки дают только общее сообщение, даже если текст похож на бизнес-ошибку.
+     */
     #[DataProvider('technicalFaultCodes')]
     public function testTechnicalFaultsGetOnlyTheGenericMessage(string $code): void
     {

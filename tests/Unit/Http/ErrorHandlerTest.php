@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http;
 
+use App\Enums\ResponseCodesEnum;
+use App\Exceptions\HttpException;
 use App\Http\ErrorHandler;
-use App\Http\HttpException;
 use App\Http\Request;
 use App\Http\Response;
-use App\Http\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
@@ -16,15 +16,24 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
+/**
+ * Тесты глобального обработчика ошибок.
+ */
 final class ErrorHandlerTest extends TestCase
 {
     private TestHandler $log;
 
+    /**
+     * Создаёт тестовый хендлер лога перед каждым тестом.
+     */
     protected function setUp(): void
     {
         $this->log = new TestHandler();
     }
 
+    /**
+     * HTTP-исключение на пути API превращается в JSON со своим статусом.
+     */
     public function testHttpExceptionOnApiPathBecomesJsonWithItsOwnStatus(): void
     {
         $response = $this->handler()->handle(
@@ -37,6 +46,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame('application/json; charset=utf-8', $response->headers()['Content-Type']);
     }
 
+    /**
+     * Заголовки HTTP-исключения попадают в ответ.
+     */
     public function testHttpExceptionKeepsItsHeaders(): void
     {
         $response = $this->handler()->handle(
@@ -49,6 +61,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame(ErrorMessages::METHOD_NOT_ALLOWED, $this->json($response)['message']);
     }
 
+    /**
+     * HTTP-исключение на странице превращается в HTML-ответ.
+     */
     public function testHttpExceptionOnPagePathBecomesHtml(): void
     {
         $response = $this->handler()->handle(
@@ -61,6 +76,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame('text/html; charset=utf-8', $response->headers()['Content-Type']);
     }
 
+    /**
+     * Сообщение в HTML-ответе экранируется.
+     */
     public function testHtmlResponseEscapesTheMessage(): void
     {
         $response = $this->handler()->handle(
@@ -72,6 +90,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame('&lt;script&gt;alert(1)&lt;/script&gt;', $response->body());
     }
 
+    /**
+     * HTTP-исключения не логируются: это ожидаемые ошибки.
+     */
     public function testHttpExceptionIsNotLogged(): void
     {
         $this->handler()->handle(new HttpException(ResponseCodesEnum::NotFound, 'x'), new Request('GET', '/nope'));
@@ -80,7 +101,7 @@ final class ErrorHandlerTest extends TestCase
     }
 
     /**
-     * JSON отдаётся только для путей под /api/; '/apiary' и '/api' — обычные страницы.
+     * Путь под /api/ получает ошибку в JSON.
      */
     public function testPathUnderApiGetsJson(): void
     {
@@ -91,6 +112,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame('application/json; charset=utf-8', $response->headers()['Content-Type']);
     }
 
+    /**
+     * Пути вне /api/ (в том числе похожие) получают ошибку в HTML.
+     */
     #[DataProvider('nonApiPaths')]
     public function testPathNotUnderApiGetsHtml(string $path): void
     {
@@ -101,6 +125,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame('text/html; charset=utf-8', $response->headers()['Content-Type']);
     }
 
+    /**
+     * Пути, которые не относятся к API, в том числе похожие на /api.
+     */
     public static function nonApiPaths(): array
     {
         return [
@@ -110,6 +137,9 @@ final class ErrorHandlerTest extends TestCase
         ];
     }
 
+    /**
+     * Непредвиденное исключение на пути API превращается в общий 500 в JSON без подробностей.
+     */
     public function testUnexpectedExceptionOnApiBecomesGeneric500Json(): void
     {
         $response = $this->handler()->handle(
@@ -123,6 +153,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertStringNotContainsString('/var/www', $response->body());
     }
 
+    /**
+     * Непредвиденное исключение на странице превращается в общий 500 в HTML без подробностей.
+     */
     public function testUnexpectedExceptionOnPageBecomesGeneric500Html(): void
     {
         $response = $this->handler()->handle(new RuntimeException('secret'), new Request('GET', '/'));
@@ -131,6 +164,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame(ErrorMessages::INTERNAL_ERROR, $response->body());
     }
 
+    /**
+     * Непредвиденное исключение логируется с классом, сообщением, файлом и строкой.
+     */
     public function testUnexpectedExceptionIsLoggedWithContext(): void
     {
         $e = new RuntimeException('boom');
@@ -145,6 +181,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame($e->getLine(), $context['line']);
     }
 
+    /**
+     * Если сломан логгер, исключение пишется в резервный лог, а ответ всё равно 500.
+     */
     public function testBrokenLoggerFallsBackToPlainLogAndStillReturns500(): void
     {
         $fallback = [];
@@ -163,6 +202,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertStringContainsString('boom', $fallback[0]);
     }
 
+    /**
+     * Для HTTP-исключения логгер даже не создаётся.
+     */
     public function testLoggerIsNotResolvedForHttpException(): void
     {
         $resolved = 0;
@@ -173,6 +215,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame(0, $resolved);
     }
 
+    /**
+     * Для непредвиденного исключения логгер создаётся один раз.
+     */
     public function testLoggerIsResolvedForUnexpectedException(): void
     {
         $resolved = 0;
@@ -183,6 +228,9 @@ final class ErrorHandlerTest extends TestCase
         self::assertSame(1, $resolved);
     }
 
+    /**
+     * Создаёт обработчик, который считает, сколько раз был запрошен логгер.
+     */
     private function countingHandler(int &$resolved): ErrorHandler
     {
         return new ErrorHandler(function () use (&$resolved) {
@@ -192,11 +240,19 @@ final class ErrorHandlerTest extends TestCase
         });
     }
 
+    /**
+     * Создаёт обработчик с тестовым логгером.
+     */
     private function handler(): ErrorHandler
     {
         return new ErrorHandler(fn () => new Logger('test', [$this->log]));
     }
 
+    /**
+     * Декодирует тело JSON-ответа.
+     *
+     * @throws JsonException
+     */
     private function json(Response $response): array
     {
         return json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR);

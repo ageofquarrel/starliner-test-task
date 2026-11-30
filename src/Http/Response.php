@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Enums\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 
 /**
@@ -11,13 +12,28 @@ use App\Support\ErrorMessages;
  */
 final class Response
 {
+    /**
+     * Content-Type HTML-ответа.
+     *
+     * @var string
+     */
     private const string CONTENT_TYPE_HTML = 'text/html; charset=utf-8';
+
+    /**
+     * Content-Type JSON-ответа.
+     *
+     * @var string
+     */
     private const string CONTENT_TYPE_JSON = 'application/json; charset=utf-8';
 
     /**
-     * Заголовки безопасности по умолчанию. Задаются в приложении, а не только в nginx,
-     * чтобы работали и со встроенным сервером (php -S). Явно заданные заголовки ответа имеют приоритет.
-     * Инлайновых скриптов и стилей в шаблонах нет, поэтому CSP строгий.
+     * Заголовки безопасности по умолчанию.
+     *
+     * Задаются в приложении, а не только в nginx, чтобы работали и со встроенным сервером (php -S).
+     * Явно заданные заголовки ответа имеют приоритет. Инлайновых скриптов и стилей в шаблонах нет,
+     * поэтому CSP строгий.
+     *
+     * @var array
      */
     public const array SECURITY_HEADERS = [
         'Content-Security-Policy' => "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",

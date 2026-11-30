@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Soap;
+namespace App\Exceptions;
 
-use App\Http\ResponseCodesEnum;
+use App\Enums\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 
 /**

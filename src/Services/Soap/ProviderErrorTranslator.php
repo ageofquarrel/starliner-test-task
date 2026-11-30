@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\Soap;
 
+use App\Exceptions\ProviderRejectedInputException;
+use App\Exceptions\TrainNotFoundException;
+use App\Exceptions\TrainServiceException;
 use App\Support\ErrorMessages;
 use SoapFault;
 
@@ -19,42 +22,96 @@ use SoapFault;
  */
 final class ProviderErrorTranslator
 {
-    /** Параметр запроса провайдера => поле формы. */
-    private const FIELDS = [
+    /**
+     * Параметр запроса провайдера => поле формы.
+     *
+     * @var array
+     */
+    private const array FIELDS = [
         'Origin' => 'from',
         'Destination' => 'to',
         'TrainNumber' => 'train',
     ];
 
-    /** [поле][тип ошибки] => сообщение. */
-    private const FIELD_MESSAGES = [
+    /**
+     * Сообщения об ошибках: [поле формы][тип ошибки] => текст.
+     *
+     * @var array
+     */
+    private const array FIELD_MESSAGES = [
         'from' => [self::TYPE_NOT_FOUND => ErrorMessages::PROVIDER_FROM_NOT_FOUND, self::TYPE_INVALID => ErrorMessages::PROVIDER_FROM_INVALID],
         'to' => [self::TYPE_NOT_FOUND => ErrorMessages::PROVIDER_TO_NOT_FOUND, self::TYPE_INVALID => ErrorMessages::PROVIDER_TO_INVALID],
         'train' => [self::TYPE_NOT_FOUND => ErrorMessages::PROVIDER_TRAIN_NOT_FOUND, self::TYPE_INVALID => ErrorMessages::PROVIDER_TRAIN_INVALID],
     ];
 
-    private const NOT_FOUND_MARKER = 'не найдено в справочнике';
-    private const INVALID_MARKER = 'Некорректное значение параметра';
-    private const OPERATION_FAILED_MARKER = 'Операция завершилась неуспешно на стороне поставщика';
+    /**
+     * Фрагмент текста ошибки провайдера: значение параметра не найдено в справочнике.
+     *
+     * @var string
+     */
+    private const string NOT_FOUND_MARKER = 'не найдено в справочнике';
 
-    private const MAX_CLIENT_MESSAGE_LENGTH = 300;
+    /**
+     * Фрагмент текста ошибки провайдера: некорректное значение параметра.
+     *
+     * @var string
+     */
+    private const string INVALID_MARKER = 'Некорректное значение параметра';
+
+    /**
+     * Фрагмент текста ошибки провайдера, которым он отвечает на несуществующий поезд.
+     *
+     * @var string
+     */
+    private const string OPERATION_FAILED_MARKER = 'Операция завершилась неуспешно на стороне поставщика';
+
+    /**
+     * Максимальная длина текста ошибки провайдера, показываемого клиенту.
+     *
+     * @var int
+     */
+    private const int MAX_CLIENT_MESSAGE_LENGTH = 300;
+
+    /**
+     * Суффикс обрезанного текста ошибки.
+     *
+     * @var string
+     */
     private const string TRUNCATION_SUFFIX = '…';
 
     /**
-     * Типы ошибок по параметру: значение не найдено в справочнике / некорректно.
+     * Тип ошибки по параметру: значение не найдено в справочнике.
+     *
+     * @var string
      */
     private const string TYPE_NOT_FOUND = 'not_found';
+
+    /**
+     * Тип ошибки по параметру: некорректное значение.
+     *
+     * @var string
+     */
     private const string TYPE_INVALID = 'invalid';
 
     /**
      * Имя параметра провайдера в тексте ошибки: 'request.Origin'.
+     *
+     * @var string
      */
     private const string PARAM_PATTERN = "/'request\\.([A-Za-z]+)'/";
 
     /**
-     * Технические хвосты в тексте ошибки и чем они заменяются: «[request.X]», «(6240)», повторные пробелы.
+     * Технические хвосты в тексте ошибки: «[request.X]», «(6240)», повторные пробелы.
+     *
+     * @var array
      */
     private const array SANITIZE_PATTERNS = ['/\[[^\]]*\]/u', '/\(\d+\)/u', '/\s+/u'];
+
+    /**
+     * Замены для SANITIZE_PATTERNS (по порядку).
+     *
+     * @var array
+     */
     private const array SANITIZE_REPLACEMENTS = ['', '', ' '];
 
     /**

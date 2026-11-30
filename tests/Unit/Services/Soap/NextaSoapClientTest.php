@@ -4,18 +4,26 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services\Soap;
 
+use App\Exceptions\ProviderUnavailableException;
+use App\Exceptions\TrainServiceException;
 use App\Services\Soap\NextaSoapClient;
-use App\Services\Soap\ProviderUnavailableException;
-use App\Services\Soap\TrainServiceException;
 use App\Support\ErrorMessages;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use SoapFault;
 use Tests\Support\FakeSoapClient;
 
+/**
+ * Тесты SOAP-клиента Nexta с подменённым SoapClient.
+ */
 final class NextaSoapClientTest extends TestCase
 {
-    private const CONFIG = [
+    /**
+     * Конфиг SOAP-клиента для тестов.
+     *
+     * @var array
+     */
+    private const array CONFIG = [
         'wsdl' => 'unused',
         'login' => 'test',
         'password' => 'secret',
@@ -28,6 +36,9 @@ final class NextaSoapClientTest extends TestCase
 
     // ---- позитивные -------------------------------------------------------------------------
 
+    /**
+     * В trainRoute уходят авторизация, номер поезда и TravelInfo, ответ возвращается как есть.
+     */
     public function testSendsAuthTrainAndTravelInfoToTrainRouteAndReturnsResponse(): void
     {
         $response = (object) ['train_description' => (object) ['number' => '016А']];
@@ -55,6 +66,9 @@ final class NextaSoapClientTest extends TestCase
         self::assertSame(['from' => '2000000', 'to' => '2004000', 'day' => 15, 'month' => 6], $travelInfo);
     }
 
+    /**
+     * Если язык и валюта не настроены, отправляются пустые строки.
+     */
     public function testEmptyLanguageAndCurrencyDefaultWhenNotConfigured(): void
     {
         $fake = new FakeSoapClient((object) []);
@@ -66,6 +80,9 @@ final class NextaSoapClientTest extends TestCase
         self::assertSame('', $fake->calls[0][1][0]['currency']);
     }
 
+    /**
+     * До первого запроса XML последнего запроса и ответа — null.
+     */
     public function testTraceAccessorsReturnNullBeforeAnyRequest(): void
     {
         $client = new NextaSoapClient(self::CONFIG);
@@ -76,6 +93,9 @@ final class NextaSoapClientTest extends TestCase
 
     // ---- негативные: каждое исключение, которое бросает клиент ---------------------------------------
 
+    /**
+     * SoapFault с маркером недоступности превращается в ProviderUnavailableException.
+     */
     public function testSoapFaultWithProviderMarkerBecomesProviderUnavailable(): void
     {
         $client = new NextaSoapClient(self::CONFIG, new FakeSoapClient(new SoapFault('Server', 'Поставщик не вернул ответ')));
@@ -86,6 +106,9 @@ final class NextaSoapClientTest extends TestCase
         $client->fetchRoute('016А', '2000000', '2004000', 1, 1);
     }
 
+    /**
+     * Прочий технический SoapFault превращается в TrainServiceException с общим сообщением и исходной ошибкой в цепочке.
+     */
     public function testOtherSoapFaultBecomesTrainServiceExceptionKeepingPrevious(): void
     {
         $fault = new SoapFault('Server', 'Invalid credentials');
@@ -106,6 +129,9 @@ final class NextaSoapClientTest extends TestCase
         }
     }
 
+    /**
+     * Строковый ответ с маркером недоступности превращается в ProviderUnavailableException.
+     */
     public function testStringResponseWithProviderMarkerBecomesProviderUnavailable(): void
     {
         $client = new NextaSoapClient(self::CONFIG, new FakeSoapClient('Поставщик не вернул ответ'));
@@ -115,6 +141,9 @@ final class NextaSoapClientTest extends TestCase
         $client->fetchRoute('016А', '2000000', '2004000', 1, 1);
     }
 
+    /**
+     * Ответ, который не является объектом, отклоняется как неожиданный.
+     */
     #[DataProvider('unexpectedResponses')]
     public function testNonObjectResponseIsRejectedAsUnexpected(mixed $response): void
     {
@@ -126,7 +155,9 @@ final class NextaSoapClientTest extends TestCase
         $client->fetchRoute('016А', '2000000', '2004000', 1, 1);
     }
 
-    /** @return array<string, array{0: mixed}> */
+    /**
+     * Ответы SOAP неожиданного формата.
+     */
     public static function unexpectedResponses(): array
     {
         return [
@@ -137,6 +168,9 @@ final class NextaSoapClientTest extends TestCase
         ];
     }
 
+    /**
+     * Недоступный WSDL превращается в TrainServiceException с понятным сообщением и исходной ошибкой в цепочке.
+     */
     public function testUnreachableWsdlBecomesTrainServiceExceptionKeepingPrevious(): void
     {
         $client = new NextaSoapClient(['wsdl' => 'http://127.0.0.1:1/none?wsdl', 'timeout' => 1] + self::CONFIG);

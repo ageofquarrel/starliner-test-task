@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http;
 
+use App\Enums\ResponseCodesEnum;
 use App\Http\Response;
-use App\Http\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Тесты HTTP-ответа.
+ */
 final class ResponseTest extends TestCase
 {
+    /**
+     * notFound() по умолчанию отдаёт 404 со стандартным сообщением.
+     */
     public function testNotFoundDefaultsToNotFoundMessage(): void
     {
         $response = Response::notFound();
@@ -19,6 +25,9 @@ final class ResponseTest extends TestCase
         self::assertSame(ErrorMessages::NOT_FOUND, $response->body());
     }
 
+    /**
+     * JSON-ответ не экранирует кириллицу и слеши.
+     */
     public function testJsonKeepsCyrillicAndSlashesUnescaped(): void
     {
         $response = Response::json(['m' => 'Москва/СПб']);
@@ -27,6 +36,9 @@ final class ResponseTest extends TestCase
         self::assertSame(ResponseCodesEnum::Ok, $response->status());
     }
 
+    /**
+     * Невалидный UTF-8 не ломает JSON-ответ.
+     */
     public function testJsonSurvivesInvalidUtf8(): void
     {
         $decoded = json_decode(Response::json(['m' => "bad\xB1"])->body(), true);
@@ -34,6 +46,9 @@ final class ResponseTest extends TestCase
         self::assertIsArray($decoded);
     }
 
+    /**
+     * В отправляемых заголовках есть заголовки безопасности и Content-Type.
+     */
     public function testFinalHeadersContainSecurityHeaders(): void
     {
         $headers = Response::html('x')->finalHeaders();
@@ -46,6 +61,9 @@ final class ResponseTest extends TestCase
         self::assertSame('text/html; charset=utf-8', $headers['Content-Type']);
     }
 
+    /**
+     * Заголовки безопасности добавляются и к JSON-ответам, и к ответам с ошибкой.
+     */
     public function testSecurityHeadersApplyToJsonAndErrorResponsesToo(): void
     {
         foreach ([Response::json([]), Response::notFound(), Response::json([], ResponseCodesEnum::InternalServerError)] as $response) {
@@ -54,6 +72,9 @@ final class ResponseTest extends TestCase
         }
     }
 
+    /**
+     * Явно заданный заголовок ответа имеет приоритет над заголовком безопасности по умолчанию.
+     */
     public function testExplicitHeaderWinsOverSecurityDefault(): void
     {
         $headers = Response::html('x')->withHeaders(['X-Frame-Options' => 'SAMEORIGIN'])->finalHeaders();
@@ -61,6 +82,9 @@ final class ResponseTest extends TestCase
         self::assertSame('SAMEORIGIN', $headers['X-Frame-Options']);
     }
 
+    /**
+     * withHeaders() добавляет заголовки в копию, не меняя исходный ответ.
+     */
     public function testWithHeadersMergesAndDoesNotMutateTheOriginal(): void
     {
         $original = Response::json([]);

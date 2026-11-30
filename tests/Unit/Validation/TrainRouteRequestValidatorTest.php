@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Validation;
 
-use App\Validation\TrainRouteRequestValidator;
-use App\Validation\ValidationException;
+use App\Exceptions\ValidationException;
 use App\Support\ErrorMessages;
+use App\Validation\TrainRouteRequestValidator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Тесты валидации параметров запроса маршрута.
+ */
 final class TrainRouteRequestValidatorTest extends TestCase
 {
+    /**
+     * Корректные данные нормализуются: пробелы обрезаются, номер в верхнем регистре, день и месяц — числа.
+     */
     public function testValidInputIsNormalized(): void
     {
         $result = TrainRouteRequestValidator::validate([
@@ -29,6 +35,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame(6, $result['month']);
     }
 
+    /**
+     * Об отсутствующих полях сообщается по каждому полю.
+     */
     public function testMissingFieldsAreReported(): void
     {
         try {
@@ -45,6 +54,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         }
     }
 
+    /**
+     * Номер поезда неверного формата отклоняется.
+     */
     public function testInvalidTrainNumberIsRejected(): void
     {
         try {
@@ -61,6 +73,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         }
     }
 
+    /**
+     * Станции отправления и прибытия должны различаться.
+     */
     public function testStationCodesMustDiffer(): void
     {
         try {
@@ -77,6 +92,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         }
     }
 
+    /**
+     * Несуществующая дата отклоняется.
+     */
     public function testImpossibleDateIsRejected(): void
     {
         try {
@@ -93,6 +111,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         }
     }
 
+    /**
+     * День и месяц вне диапазона отклоняются.
+     */
     public function testOutOfRangeDayAndMonthAreRejected(): void
     {
         try {
@@ -110,6 +131,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         }
     }
 
+    /**
+     * 29 февраля принимается.
+     */
     public function testLeapDayIsAccepted(): void
     {
         $result = TrainRouteRequestValidator::validate([
@@ -119,6 +143,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame(29, $result['day']);
     }
 
+    /**
+     * Строки вроде «1e1» и «1.9» не принимаются как день и месяц.
+     */
     public function testLooseNumericStringsAreRejected(): void
     {
         $this->expectException(ValidationException::class);
@@ -128,13 +155,18 @@ final class TrainRouteRequestValidatorTest extends TestCase
         ]);
     }
 
+    /**
+     * Корректные номера поездов принимаются и приводятся к верхнему регистру.
+     */
     #[DataProvider('validTrains')]
     public function testValidTrainNumbersAreAcceptedAndUppercased(string $input, string $expected): void
     {
         self::assertSame($expected, $this->validate(['train' => $input])['train']);
     }
 
-    /** @return array<string, array{0: string, 1: string}> */
+    /**
+     * Корректные номера поездов и ожидаемый результат нормализации.
+     */
     public static function validTrains(): array
     {
         return [
@@ -147,6 +179,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         ];
     }
 
+    /**
+     * Некорректные номера поездов отклоняются с нужным сообщением.
+     */
     #[DataProvider('invalidTrains')]
     public function testInvalidTrainNumbersAreRejected(mixed $input, string $message): void
     {
@@ -155,7 +190,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame($message, $errors['train'] ?? null);
     }
 
-    /** @return array<string, array{0: mixed, 1: string}> */
+    /**
+     * Некорректные номера поездов и ожидаемое сообщение об ошибке.
+     */
     public static function invalidTrains(): array
     {
         return [
@@ -173,6 +210,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         ];
     }
 
+    /**
+     * Корректные коды станций принимаются.
+     */
     #[DataProvider('validStations')]
     public function testValidStationCodesAreAccepted(string $input, string $expected): void
     {
@@ -181,6 +221,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame($expected, $result['from']);
     }
 
+    /**
+     * Корректные коды станций и ожидаемый результат.
+     */
     public static function validStations(): array
     {
         return [
@@ -191,6 +234,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         ];
     }
 
+    /**
+     * Некорректные коды станций отклоняются в обоих полях с нужными сообщениями.
+     */
     #[DataProvider('invalidStations')]
     public function testInvalidStationCodesAreRejectedForBothFields(mixed $input, string $fromMessage, string $toMessage): void
     {
@@ -200,6 +246,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame($toMessage, $errors['to'] ?? null);
     }
 
+    /**
+     * Некорректные коды станций и ожидаемые сообщения для полей отправления и прибытия.
+     */
     public static function invalidStations(): array
     {
         return [
@@ -213,6 +262,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         ];
     }
 
+    /**
+     * Об одинаковых станциях сообщается на поле станции прибытия.
+     */
     public function testEqualStationsAreReportedOnTheArrivalField(): void
     {
         $errors = $this->errorsFor(['from' => '2000000', 'to' => '2000000']);
@@ -220,6 +272,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame(['to' => ErrorMessages::STATIONS_EQUAL], $errors);
     }
 
+    /**
+     * Проверка на одинаковые станции не скрывает ошибку формата.
+     */
     public function testEqualCheckDoesNotHideAnInvalidFormatError(): void
     {
         $errors = $this->errorsFor(['from' => 'abc', 'to' => 'abc']);
@@ -228,6 +283,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame(ErrorMessages::TO_INVALID, $errors['to']);
     }
 
+    /**
+     * Корректные день и месяц принимаются, в том числе строками и с пробелами.
+     */
     #[DataProvider('validDates')]
     public function testValidDatesAreAccepted(mixed $day, mixed $month, int $expectedDay, int $expectedMonth): void
     {
@@ -237,7 +295,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame($expectedMonth, $result['month']);
     }
 
-    /** @return array<string, array{0: mixed, 1: mixed, 2: int, 3: int}> */
+    /**
+     * Корректные день и месяц и ожидаемые числа после нормализации.
+     */
     public static function validDates(): array
     {
         return [
@@ -249,42 +309,60 @@ final class TrainRouteRequestValidatorTest extends TestCase
         ];
     }
 
+    /**
+     * Некорректный день отклоняется.
+     */
     #[DataProvider('invalidDays')]
     public function testInvalidDaysAreRejected(mixed $day): void
     {
         self::assertSame(ErrorMessages::DAY_INVALID, $this->errorsFor(['day' => $day])['day'] ?? null);
     }
 
-    /** @return array<string, array{0: mixed}> */
+    /**
+     * Некорректные значения дня.
+     */
     public static function invalidDays(): array
     {
         return ['zero' => [0], 'negative' => [-1], 'too big' => [32], 'text' => ['abc'], 'null' => [null], 'empty' => [''], 'float' => ['1.5']];
     }
 
+    /**
+     * Некорректный месяц отклоняется.
+     */
     #[DataProvider('invalidMonths')]
     public function testInvalidMonthsAreRejected(mixed $month): void
     {
         self::assertSame(ErrorMessages::MONTH_INVALID, $this->errorsFor(['month' => $month])['month'] ?? null);
     }
 
-    /** @return array<string, array{0: mixed}> */
+    /**
+     * Некорректные значения месяца.
+     */
     public static function invalidMonths(): array
     {
         return ['zero' => [0], 'thirteen' => [13], 'negative' => [-5], 'text' => ['июнь'], 'null' => [null], 'empty' => ['']];
     }
 
+    /**
+     * Несуществующие календарные даты отклоняются.
+     */
     #[DataProvider('nonexistentDates')]
     public function testNonexistentCalendarDatesAreRejected(int $day, int $month): void
     {
         self::assertSame(ErrorMessages::DATE_NOT_EXISTS, $this->errorsFor(['day' => $day, 'month' => $month])['day'] ?? null);
     }
 
-    /** @return array<string, array{0: int, 1: int}> */
+    /**
+     * Несуществующие календарные даты.
+     */
     public static function nonexistentDates(): array
     {
         return ['31 April' => [31, 4], '30 February' => [30, 2], '31 June' => [31, 6], '31 November' => [31, 11]];
     }
 
+    /**
+     * Ошибки по всем полям собираются за один вызов.
+     */
     public function testAllErrorsAreCollectedAtOnce(): void
     {
         $errors = $this->errorsFor(['train' => '', 'from' => '1', 'to' => '', 'day' => 0, 'month' => 0]);
@@ -292,6 +370,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         self::assertSame(['train', 'from', 'to', 'day', 'month'], array_keys($errors));
     }
 
+    /**
+     * Исключение валидации содержит стандартное сообщение.
+     */
     public function testExceptionMessageForClient(): void
     {
         $this->expectException(ValidationException::class);
@@ -300,7 +381,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         TrainRouteRequestValidator::validate([]);
     }
 
-    /** @param array<string, mixed> $overrides */
+    /**
+     * Валидирует запрос, в котором указанные поля заменяют типовые корректные значения.
+     */
     private function validate(array $overrides): array
     {
         return TrainRouteRequestValidator::validate($overrides + [
@@ -308,7 +391,9 @@ final class TrainRouteRequestValidatorTest extends TestCase
         ]);
     }
 
-    /** @param array<string, mixed> $overrides @return array<string, string> */
+    /**
+     * Возвращает ошибки валидации для запроса с указанными полями; если ошибок нет, тест падает.
+     */
     private function errorsFor(array $overrides): array
     {
         try {

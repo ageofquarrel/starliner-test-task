@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Services\Soap;
+namespace App\Exceptions;
 
-use App\Http\ResponseCodesEnum;
+use App\Enums\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 
 /**
@@ -16,6 +16,11 @@ use App\Support\ErrorMessages;
  */
 final class ProviderUnavailableException extends TrainServiceException
 {
+    /**
+     * Текст, по которому распознаётся временная недоступность провайдера.
+     *
+     * @var string
+     */
     public const string MARKER = ErrorMessages::PROVIDER_MARKER;
 
     /**

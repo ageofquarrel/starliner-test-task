@@ -12,7 +12,18 @@ use SmartyException;
  */
 final class View
 {
+    /**
+     * Директория шаблонов относительно корня проекта.
+     *
+     * @var string
+     */
     private const string TEMPLATE_DIR = '/templates';
+
+    /**
+     * Директория скомпилированных шаблонов и кэша Smarty относительно корня проекта.
+     *
+     * @var string
+     */
     private const string CACHE_DIR = '/storage/cache/smarty';
 
     private Smarty $smarty;

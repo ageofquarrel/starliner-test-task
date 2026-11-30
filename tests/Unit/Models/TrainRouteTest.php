@@ -7,8 +7,14 @@ namespace Tests\Unit\Models;
 use App\Models\TrainRoute;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Тесты разбора ответа SOAP-метода trainRoute в модель маршрута.
+ */
 final class TrainRouteTest extends TestCase
 {
+    /**
+     * Разбирается ответ с одним маршрутом и одной остановкой.
+     */
     public function testParsesResponseWithASingleRouteAndStop(): void
     {
         $raw = (object) [
@@ -52,6 +58,9 @@ final class TrainRouteTest extends TestCase
         self::assertSame('00:43', $route->routes()[0]['stops'][0]['departure_time']);
     }
 
+    /**
+     * Разбирается ответ с несколькими маршрутами и остановками.
+     */
     public function testParsesResponseWithMultipleRoutesAndStops(): void
     {
         $raw = (object) [
@@ -77,6 +86,9 @@ final class TrainRouteTest extends TestCase
         self::assertSame('ТВЕРЬ', $route->routes()[0]['stops'][1]['stop']);
     }
 
+    /**
+     * Без route_list список маршрутов пустой.
+     */
     public function testMissingRouteListProducesEmptyRoutes(): void
     {
         $raw = (object) [
@@ -90,6 +102,9 @@ final class TrainRouteTest extends TestCase
         self::assertSame([], $route->routes());
     }
 
+    /**
+     * Ответ без обёртки return тоже разбирается.
+     */
     public function testAcceptsResponseWithoutReturnWrapper(): void
     {
         $raw = (object) [
@@ -103,6 +118,9 @@ final class TrainRouteTest extends TestCase
         self::assertCount(1, $route->routes());
     }
 
+    /**
+     * Поля с xsi:nil становятся null.
+     */
     public function testNilFieldsBecomeNull(): void
     {
         $route = TrainRoute::fromSoapResponse((object) [
@@ -118,6 +136,9 @@ final class TrainRouteTest extends TestCase
         self::assertSame([], $route->routes()[0]['stops'], 'route without stop_list has no stops');
     }
 
+    /**
+     * Без train_description описание поезда — null.
+     */
     public function testMissingDescriptionBecomesNull(): void
     {
         $raw = (object) ['route_list' => (object) ['name' => 'R']];
@@ -127,6 +148,9 @@ final class TrainRouteTest extends TestCase
         self::assertNull($route->description());
     }
 
+    /**
+     * Пустое время прибытия первой остановки остаётся пустой строкой.
+     */
     public function testEmptyArrivalTimeOfFirstStopIsKeptAsEmptyString(): void
     {
         $route = TrainRoute::fromSoapResponse((object) [
@@ -145,6 +169,9 @@ final class TrainRouteTest extends TestCase
         self::assertSame('ТВЕРЬ', $stops[1]['stop']);
     }
 
+    /**
+     * Не-объекты в списках маршрутов и остановок пропускаются.
+     */
     public function testGarbageEntriesInListsAreIgnored(): void
     {
         $route = TrainRoute::fromSoapResponse((object) [
@@ -155,6 +182,9 @@ final class TrainRouteTest extends TestCase
         self::assertSame(['X'], array_column($route->routes()[0]['stops'], 'stop'));
     }
 
+    /**
+     * Нескалярные значения полей становятся null.
+     */
     public function testNonScalarFieldValuesBecomeNull(): void
     {
         $route = TrainRoute::fromSoapResponse((object) [

@@ -7,18 +7,27 @@ namespace Tests\Integration;
 use App\Controllers\HomeController;
 use App\Controllers\TrainController;
 use App\Core\Router;
-use App\Http\HttpException;
+use App\Enums\ResponseCodesEnum;
+use App\Exceptions\HttpException;
 use App\Http\Request;
-use App\Http\ResponseCodesEnum;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Тесты роутера на реальной таблице маршрутов из config/routes.php.
+ */
 final class RouterTest extends TestCase
 {
+    /**
+     * Создаёт роутер с маршрутами приложения.
+     */
     private function router(): Router
     {
         return new Router(require __DIR__ . '/../../config/routes.php');
     }
 
+    /**
+     * POST /api/train-route ведёт в TrainController::route().
+     */
     public function testDispatchesApiRoute(): void
     {
         [$class, $action] = $this->router()->dispatch(new Request('POST', '/api/train-route'));
@@ -26,6 +35,9 @@ final class RouterTest extends TestCase
         self::assertSame([TrainController::class, 'route'], [$class, $action]);
     }
 
+    /**
+     * GET / ведёт в HomeController.
+     */
     public function testDispatchesHome(): void
     {
         [$class] = $this->router()->dispatch(new Request('GET', '/'));
@@ -33,6 +45,9 @@ final class RouterTest extends TestCase
         self::assertSame(HomeController::class, $class);
     }
 
+    /**
+     * HEAD обрабатывается тем же действием, что и GET.
+     */
     public function testHeadIsDispatchedToTheGetHandler(): void
     {
         [$class, $action] = $this->router()->dispatch(new Request('HEAD', '/'));
@@ -40,6 +55,9 @@ final class RouterTest extends TestCase
         self::assertSame([HomeController::class, 'index'], [$class, $action]);
     }
 
+    /**
+     * HEAD на маршрут, у которого есть только POST, даёт 405 с Allow: POST.
+     */
     public function testHeadOnPostOnlyRouteIs405(): void
     {
         try {
@@ -51,6 +69,9 @@ final class RouterTest extends TestCase
         }
     }
 
+    /**
+     * Неподходящий метод на существующем пути даёт 405 с заголовком Allow.
+     */
     public function testWrongMethodIs405WithAllowHeader(): void
     {
         try {
@@ -62,6 +83,9 @@ final class RouterTest extends TestCase
         }
     }
 
+    /**
+     * Неизвестный путь даёт 404.
+     */
     public function testUnknownPathIs404(): void
     {
         $this->expectException(HttpException::class);
@@ -70,6 +94,9 @@ final class RouterTest extends TestCase
         $this->router()->dispatch(new Request('GET', '/nope'));
     }
 
+    /**
+     * POST на главную даёт 405 с Allow: GET, HEAD.
+     */
     public function testPostToHomeIs405WithAllowGet(): void
     {
         try {
@@ -82,6 +109,9 @@ final class RouterTest extends TestCase
         }
     }
 
+    /**
+     * Неизвестный путь под /api/ даёт 404 без заголовка Allow, даже для POST.
+     */
     public function testUnknownApiPathIs404EvenForPost(): void
     {
         try {

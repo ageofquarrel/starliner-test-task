@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Http;
+namespace App\Enums;
 
 /**
  * HTTP-статусы, которые использует приложение.

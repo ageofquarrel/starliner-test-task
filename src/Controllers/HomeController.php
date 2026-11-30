@@ -12,6 +12,11 @@ use SmartyException;
  */
 final class HomeController extends Controller
 {
+    /**
+     * Шаблон главной страницы.
+     *
+     * @var string
+     */
     private const string TEMPLATE = 'home/index.tpl';
 
     /**

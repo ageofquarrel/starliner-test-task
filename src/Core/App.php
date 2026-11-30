@@ -19,11 +19,46 @@ use RuntimeException;
  */
 final class App
 {
+    /**
+     * Файл с таблицей маршрутов относительно корня проекта.
+     *
+     * @var string
+     */
     private const string ROUTES_CONFIG = '/config/routes.php';
+
+    /**
+     * Файл с переменными окружения относительно корня проекта.
+     *
+     * @var string
+     */
     private const string ENV_FILE = '/.env';
+
+    /**
+     * Директория логов относительно корня проекта.
+     *
+     * @var string
+     */
     private const string LOG_DIR = '/storage/logs';
+
+    /**
+     * Файл лога приложения внутри директории логов.
+     *
+     * @var string
+     */
     private const string LOG_FILE = '/app.log';
+
+    /**
+     * Имя канала логгера.
+     *
+     * @var string
+     */
     private const string LOG_CHANNEL = 'app';
+
+    /**
+     * Права на создаваемую директорию логов.
+     *
+     * @var int
+     */
     private const int DIRECTORY_PERMISSIONS = 0775;
 
     private static ?self $instance = null;

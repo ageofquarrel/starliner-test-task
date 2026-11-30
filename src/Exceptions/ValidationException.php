@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Validation;
+namespace App\Exceptions;
 
-use App\Http\ClientFacingException;
-use App\Http\ResponseCodesEnum;
+use App\Enums\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 use RuntimeException;
 

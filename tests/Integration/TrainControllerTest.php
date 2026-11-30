@@ -6,14 +6,14 @@ namespace Tests\Integration;
 
 use App\Controllers\TrainController;
 use App\Core\View;
-use App\Http\HttpException;
+use App\Enums\ResponseCodesEnum;
+use App\Exceptions\HttpException;
+use App\Exceptions\ProviderUnavailableException;
+use App\Exceptions\TrainServiceException;
 use App\Http\Request;
 use App\Http\Response;
-use App\Http\ResponseCodesEnum;
 use App\Services\Soap\NextaSoapClient;
-use App\Services\Soap\ProviderUnavailableException;
 use App\Services\Soap\TrainClientInterface;
-use App\Services\Soap\TrainServiceException;
 use App\Services\TrainRouteService;
 use App\Support\ErrorMessages;
 use JsonException;
@@ -25,9 +25,17 @@ use SoapFault;
 use Tests\Support\FakeSoapClient;
 use Tests\Support\FixtureTrainClient;
 
+/**
+ * Сквозные тесты API маршрута: контроллер, валидатор и сервис с подменённым SOAP-клиентом.
+ */
 final class TrainControllerTest extends TestCase
 {
-    private const VALID = [
+    /**
+     * Корректные параметры запроса маршрута (номер поезда в нижнем регистре — для проверки нормализации).
+     *
+     * @var array
+     */
+    private const array VALID = [
         'train' => '016а',
         'from' => '2000000',
         'to' => '2004000',
@@ -35,6 +43,9 @@ final class TrainControllerTest extends TestCase
         'month' => 6,
     ];
 
+    /**
+     * Успешный ответ провайдера превращается в маршрут, а нормализованные данные доходят до SOAP-клиента.
+     */
     public function testSuccessReturnsMappedRouteFromFixture(): void
     {
         $client = FixtureTrainClient::fromFixture('success_multi');
@@ -54,6 +65,9 @@ final class TrainControllerTest extends TestCase
         );
     }
 
+    /**
+     * Одиночные route_list и stop_list, которые SoapClient схлопывает в объект, остаются списками.
+     */
     public function testSingleElementsCollapsedBySoapClientAreStillLists(): void
     {
         [$status, $body] = $this->call(FixtureTrainClient::fromFixture('success_single'), self::VALID);
@@ -64,6 +78,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame('23:55', $body['data']['routes'][0]['stops'][0]['departure_time']);
     }
 
+    /**
+     * Невалидные данные дают 422 с ошибками по полям, SOAP не вызывается.
+     */
     public function testInvalidInputGives422AndNeverCallsSoap(): void
     {
         $client = FixtureTrainClient::fromFixture('success_multi');
@@ -76,6 +93,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame([], $client->calls);
     }
 
+    /**
+     * Недоступность провайдера внутри обычного ответа даёт 503.
+     */
     public function testProviderOutageReportedInsideNormalResponseGives503(): void
     {
         [$status, $body] = $this->call(FixtureTrainClient::fromFixture('provider_unavailable_field'), self::VALID);
@@ -85,6 +105,9 @@ final class TrainControllerTest extends TestCase
         self::assertStringContainsString('временно недоступен', $body['message']);
     }
 
+    /**
+     * Недоступность провайдера, о которой сообщил клиент исключением, даёт 503.
+     */
     public function testProviderOutageRaisedByClientGives503(): void
     {
         [$status] = $this->call(FixtureTrainClient::failing(ProviderUnavailableException::unavailable()), self::VALID);
@@ -92,6 +115,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame(ResponseCodesEnum::ServiceUnavailable, $status);
     }
 
+    /**
+     * Пустой ответ провайдера даёт 502.
+     */
     public function testEmptyUpstreamResponseGives502(): void
     {
         [$status, $body] = $this->call(FixtureTrainClient::fromFixture('empty'), self::VALID);
@@ -100,6 +126,9 @@ final class TrainControllerTest extends TestCase
         self::assertFalse($body['success']);
     }
 
+    /**
+     * Сбой SOAP даёт 502 без технических подробностей в ответе.
+     */
     public function testSoapFailureGives502WithoutLeakingInternals(): void
     {
         $secret = 'SOAP-ERROR: host test.nexta.systems at /var/www/html';
@@ -110,6 +139,9 @@ final class TrainControllerTest extends TestCase
         self::assertStringNotContainsString('/var/www', $body['message']);
     }
 
+    /**
+     * Непредвиденное исключение не перехватывается контроллером, а уходит глобальному обработчику.
+     */
     public function testUnexpectedExceptionIsLeftForTheGlobalHandler(): void
     {
         $this->expectException(LogicException::class);
@@ -117,6 +149,9 @@ final class TrainControllerTest extends TestCase
         $this->call(FixtureTrainClient::failing(new LogicException('boom')), self::VALID);
     }
 
+    /**
+     * Невалидный UTF-8 в ответе провайдера не ломает JSON-ответ.
+     */
     public function testInvalidUtf8FromUpstreamStillProducesValidJson(): void
     {
         $client = FixtureTrainClient::returning((object) [
@@ -131,7 +166,7 @@ final class TrainControllerTest extends TestCase
     }
 
     /**
-     * @throws JsonException
+     * Одинаковые станции дают 422 с ошибкой на поле станции прибытия.
      */
     public function testEqualStationsGive422OnArrivalField(): void
     {
@@ -144,6 +179,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame(['to'], array_keys($body['errors']));
     }
 
+    /**
+     * Несуществующая дата даёт 422 с ошибкой на поле дня.
+     */
     public function testNonexistentDateGives422(): void
     {
         [$status, $body] = $this->call(
@@ -155,6 +193,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame(['day'], array_keys($body['errors']));
     }
 
+    /**
+     * Клиент получает понятное сообщение о недоступности провайдера.
+     */
     public function testProviderOutageMessageIsPassedToTheClient(): void
     {
         [, $body] = $this->call(FixtureTrainClient::failing(ProviderUnavailableException::unavailable()), self::VALID);
@@ -163,6 +204,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame(ErrorMessages::PROVIDER_UNAVAILABLE, $body['message']);
     }
 
+    /**
+     * Текст технического SoapFault не попадает в ответ клиенту.
+     */
     public function testSoapFaultTextDoesNotReachTheClient(): void
     {
         $fault = new SoapFault('Server', 'internal host db01 exploded');
@@ -178,6 +222,9 @@ final class TrainControllerTest extends TestCase
         self::assertStringNotContainsString('db01', json_encode($body, JSON_THROW_ON_ERROR));
     }
 
+    /**
+     * Создаёт SOAP-клиент, вызов которого падает с SoapFault с указанными текстом и кодом.
+     */
     private function soapClientFailingWith(string $message, string $code = '6240'): NextaSoapClient
     {
         return new NextaSoapClient(
@@ -186,6 +233,9 @@ final class TrainControllerTest extends TestCase
         );
     }
 
+    /**
+     * Неизвестная провайдеру станция прибытия даёт 422 с ошибкой на поле прибытия.
+     */
     public function testUnknownDestinationFromProviderHighlightsTheArrivalField(): void
     {
         [$status, $body] = $this->call(
@@ -198,6 +248,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame(ErrorMessages::PROVIDER_REJECTED_INPUT, $body['message']);
     }
 
+    /**
+     * Неизвестная провайдеру станция отправления даёт 422 с ошибкой на поле отправления.
+     */
     public function testUnknownOriginFromProviderHighlightsTheDepartureField(): void
     {
         [$status, $body] = $this->call(
@@ -209,6 +262,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame(['from'], array_keys($body['errors']));
     }
 
+    /**
+     * Номер поезда, который не принимает провайдер, даёт 422 с ошибкой на поле номера.
+     */
     public function testInvalidTrainNumberFromProviderHighlightsTheTrainField(): void
     {
         [$status, $body] = $this->call(
@@ -220,6 +276,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame(['train'], array_keys($body['errors']));
     }
 
+    /**
+     * Несуществующий поезд даёт 404 с понятным сообщением.
+     */
     public function testNonexistentTrainGives404WithClearMessage(): void
     {
         [$status, $body] = $this->call(
@@ -231,6 +290,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame(ErrorMessages::TRAIN_NOT_FOUND, $body['message']);
     }
 
+    /**
+     * Запрос без Content-Type: application/json отклоняется с 415, SOAP не вызывается.
+     */
     public function testNonJsonContentTypeIsRejectedWith415AndNeverCallsSoap(): void
     {
         $client = FixtureTrainClient::fromFixture('success_multi');
@@ -247,7 +309,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame([], $client->calls);
     }
 
-    /** @return array<string, array{0: string}> */
+    /**
+     * Тела запроса, которые не являются JSON-объектом.
+     */
     public static function brokenBodies(): array
     {
         return [
@@ -263,6 +327,9 @@ final class TrainControllerTest extends TestCase
         ];
     }
 
+    /**
+     * Тело, которое не является JSON-объектом, даёт 400, SOAP не вызывается.
+     */
     #[DataProvider('brokenBodies')]
     public function testInvalidJsonBodyGives400AndNeverCallsSoap(string $body): void
     {
@@ -279,6 +346,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame([], $client->calls);
     }
 
+    /**
+     * Пустой JSON-объект — корректный JSON, поэтому даёт 422 по всем полям, а не 400.
+     */
     public function testEmptyJsonObjectIsValidJsonSoItGets422NotBadRequest(): void
     {
         $client = FixtureTrainClient::fromFixture('success_multi');
@@ -291,6 +361,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame([], $client->calls);
     }
 
+    /**
+     * Номер поезда с латинской буквой-двойником уходит в SOAP кириллицей.
+     */
     public function testLatinLookalikeTrainNumberReachesSoapInCyrillic(): void
     {
         $client = FixtureTrainClient::fromFixture('success_multi');
@@ -301,6 +374,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame("016\u{0410}", $client->calls[0]['train']);
     }
 
+    /**
+     * Content-Type application/json с параметром charset и в другом регистре принимается.
+     */
     public function testJsonContentTypeWithCharsetIsAccepted(): void
     {
         $response = $this->callRaw(
@@ -312,6 +388,9 @@ final class TrainControllerTest extends TestCase
         self::assertSame(ResponseCodesEnum::Ok, $response->status());
     }
 
+    /**
+     * Кириллица в JSON-ответе не экранируется.
+     */
     public function testResponseIsJsonWithUtf8Content(): void
     {
         $response = $this->callRaw(
@@ -322,7 +401,11 @@ final class TrainControllerTest extends TestCase
         self::assertStringContainsString('МОСКВА', $response->body(), 'cyrillic must not be \\u-escaped');
     }
 
-    /** @param array<string, mixed> $payload @return array{0: ResponseCodesEnum, 1: array<string, mixed>} */
+    /**
+     * Вызывает API с JSON-телом и возвращает статус и декодированный ответ.
+     *
+     * @throws JsonException
+     */
     private function call(TrainClientInterface $client, array $payload): array
     {
         $response = $this->callRaw($client, json_encode($payload, JSON_THROW_ON_ERROR));
@@ -330,6 +413,11 @@ final class TrainControllerTest extends TestCase
         return [$response->status(), json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR)];
     }
 
+    /**
+     * Вызывает API с сырым телом и указанным Content-Type и возвращает ответ.
+     *
+     * @throws JsonException
+     */
     private function callRaw(TrainClientInterface $client, string $rawBody, ?string $contentType = 'application/json'): Response
     {
         $controller = new TrainController(

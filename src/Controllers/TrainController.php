@@ -7,11 +7,11 @@ namespace App\Controllers;
 use App\Core\App;
 use App\Core\View;
 use App\DTO\TrainRouteDTO;
-use App\Http\ClientFacingException;
-use App\Http\HttpException;
+use App\Enums\ResponseCodesEnum;
+use App\Exceptions\ClientFacingException;
+use App\Exceptions\HttpException;
 use App\Http\Request;
 use App\Http\Response;
-use App\Http\ResponseCodesEnum;
 use App\Services\Cache\FileRouteCache;
 use App\Services\Soap\NextaSoapClient;
 use App\Services\TrainRouteService;
@@ -25,7 +25,18 @@ use RuntimeException;
  */
 final class TrainController extends Controller
 {
+    /**
+     * Имя конфига сервиса расписаний (config/nexta.php).
+     *
+     * @var string
+     */
     private const string CONFIG_NAME = 'nexta';
+
+    /**
+     * Директория кэша маршрутов относительно корня проекта.
+     *
+     * @var string
+     */
     private const string CACHE_DIR = 'storage/cache/routes';
 
     /**
@@ -46,24 +57,6 @@ final class TrainController extends Controller
     }
 
     /**
-     * Собирает сервис маршрутов: SOAP-клиент Nexta, логгер и файловый кеш (если он включён в конфиге).
-     *
-     * @throws RuntimeException
-     */
-    private function createService(): TrainRouteService
-    {
-        $app = App::instance();
-        $config = $app->config(self::CONFIG_NAME);
-        $ttl = (int) $config['cache_ttl'];
-
-        return new TrainRouteService(
-            new NextaSoapClient($config),
-            $app->logger(),
-            $ttl > 0 ? new FileRouteCache($app->basePath(self::CACHE_DIR), $ttl) : null,
-        );
-    }
-
-    /**
      * Получение маршрута.
      *
      * Требует Content-Type: application/json и корректный JSON-объект в теле, валидирует
@@ -75,10 +68,11 @@ final class TrainController extends Controller
      */
     public function route(): Response
     {
-        // Без этого форму на чужом сайте можно отправить как text/plain и тратить наш SOAP-доступ:
-        // application/json из браузера требует CORS preflight, который мы не разрешаем.
         if (!$this->request->isJson()) {
-            throw new HttpException(ResponseCodesEnum::UnsupportedMediaType, ErrorMessages::UNSUPPORTED_MEDIA_TYPE);
+            throw new HttpException(
+                ResponseCodesEnum::UnsupportedMediaType,
+                ErrorMessages::UNSUPPORTED_MEDIA_TYPE
+            );
         }
 
         $input = $this->request->parseJson();
@@ -104,5 +98,23 @@ final class TrainController extends Controller
                 'routes' => $route->routes(),
             ],
         ]);
+    }
+
+    /**
+     * Собирает сервис маршрутов: SOAP-клиент Nexta, логгер и файловый кеш (если он включён в конфиге).
+     *
+     * @throws RuntimeException
+     */
+    private function createService(): TrainRouteService
+    {
+        $app = App::instance();
+        $config = $app->config(self::CONFIG_NAME);
+        $ttl = (int) $config['cache_ttl'];
+
+        return new TrainRouteService(
+            new NextaSoapClient($config),
+            $app->logger(),
+            $ttl > 0 ? new FileRouteCache($app->basePath(self::CACHE_DIR), $ttl) : null,
+        );
     }
 }

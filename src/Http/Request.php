@@ -11,12 +11,31 @@ use JsonException;
  */
 final class Request
 {
+    /**
+     * HTTP-метод GET.
+     *
+     * @var string
+     */
     public const string METHOD_GET = 'GET';
+
+    /**
+     * HTTP-метод HEAD.
+     *
+     * @var string
+     */
     public const string METHOD_HEAD = 'HEAD';
+
+    /**
+     * HTTP-метод POST.
+     *
+     * @var string
+     */
     public const string METHOD_POST = 'POST';
 
     /**
      * MIME-тип JSON-тела запроса.
+     *
+     * @var string
      */
     private const string JSON_MIME_TYPE = 'application/json';
 

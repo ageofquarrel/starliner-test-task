@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\DTO\TrainRouteDTO;
-use App\Http\ResponseCodesEnum;
+use App\Enums\ResponseCodesEnum;
+use App\Exceptions\ProviderUnavailableException;
+use App\Exceptions\TrainServiceException;
 use App\Models\TrainRoute;
 use App\Services\Cache\RouteCache;
-use App\Services\Soap\ProviderUnavailableException;
 use App\Services\Soap\TrainClientInterface;
-use App\Services\Soap\TrainServiceException;
 use App\Support\ErrorMessages;
 use JsonException;
 use Psr\Log\LoggerInterface;
@@ -21,10 +21,39 @@ use Psr\Log\LogLevel;
  */
 final class TrainRouteService
 {
+    /**
+     * Событие лога: получен запрос маршрута.
+     *
+     * @var string
+     */
     private const string LOG_REQUEST = 'train_route.request';
+
+    /**
+     * Событие лога: маршрут найден в кэше.
+     *
+     * @var string
+     */
     private const string LOG_CACHE_HIT = 'train_route.cache_hit';
+
+    /**
+     * Событие лога: провайдер вернул ошибку.
+     *
+     * @var string
+     */
     private const string LOG_FAILED = 'train_route.failed';
+
+    /**
+     * Событие лога: ошибка или пустой ответ внутри обычного ответа провайдера.
+     *
+     * @var string
+     */
     private const string LOG_UPSTREAM_FAILURE = 'train_route.upstream_failure';
+
+    /**
+     * Событие лога: маршрут успешно получен.
+     *
+     * @var string
+     */
     private const string LOG_SUCCESS = 'train_route.success';
 
     /**
@@ -67,7 +96,6 @@ final class TrainRouteService
                 $dto->month,
             );
         } catch (TrainServiceException $e) {
-            // Ошибки во входных данных (4xx) — не сбой интеграции, поэтому warning, а не error.
             $isServerError = $e->httpStatus()->value >= ResponseCodesEnum::InternalServerError->value;
             $this->logger->log($isServerError ? LogLevel::ERROR : LogLevel::WARNING, self::LOG_FAILED, [
                 'train' => $dto->train,
@@ -93,7 +121,6 @@ final class TrainRouteService
 
         $route = TrainRoute::fromSoapResponse($raw);
 
-        // Кешируются только успешные ответы, прошедшие проверку выше (не ошибки и не «поставщик недоступен»).
         $this->cache?->set($cacheKey, $route->toArray());
 
         $this->logger->info(self::LOG_SUCCESS, [

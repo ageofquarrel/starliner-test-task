@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Enums\ResponseCodesEnum;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 
@@ -12,8 +13,25 @@ use Psr\Log\LogLevel;
  */
 final class AccessLogger
 {
+    /**
+     * Количество наносекунд в миллисекунде.
+     *
+     * @var int
+     */
     private const int NANOSECONDS_PER_MILLISECOND = 1_000_000;
+
+    /**
+     * Количество знаков после запятой во времени выполнения, мс.
+     *
+     * @var int
+     */
     private const int DURATION_PRECISION = 1;
+
+    /**
+     * Событие лога для строки о запросе.
+     *
+     * @var string
+     */
     private const string LOG_EVENT = 'http.request';
 
     /**
@@ -34,7 +52,10 @@ final class AccessLogger
             'method' => $request->method(),
             'path' => $request->path(),
             'status' => $status,
-            'duration_ms' => round((hrtime(true) - $startedAtNs) / self::NANOSECONDS_PER_MILLISECOND, self::DURATION_PRECISION),
+            'duration_ms' => round(
+                (hrtime(true) - $startedAtNs) / self::NANOSECONDS_PER_MILLISECOND,
+                self::DURATION_PRECISION
+            ),
         ]);
     }
 }

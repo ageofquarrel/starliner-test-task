@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Soap;
 
+use App\Exceptions\ProviderUnavailableException;
+use App\Exceptions\TrainServiceException;
 use App\Support\ErrorMessages;
 use SoapClient;
 use SoapFault;
@@ -15,6 +17,8 @@ final class NextaSoapClient implements TrainClientInterface
 {
     /**
      * Таймаут запроса к сервису по умолчанию, секунды.
+     *
+     * @var int
      */
     public const int DEFAULT_TIMEOUT = 20;
 

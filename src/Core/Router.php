@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Enums\ResponseCodesEnum;
+use App\Exceptions\HttpException;
 use App\Http\Header;
-use App\Http\HttpException;
 use App\Http\Request;
-use App\Http\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 
 /**
@@ -17,16 +17,22 @@ final class Router
 {
     /**
      * Плейсхолдер в шаблоне маршрута: {name}.
+     *
+     * @var string
      */
     private const string PLACEHOLDER_PATTERN = '#\{([a-zA-Z_]+)\}#';
 
     /**
      * Чем заменяется плейсхолдер: любой сегмент пути без слеша.
+     *
+     * @var string
      */
     private const string PLACEHOLDER_REGEX = '([^/]+)';
 
     /**
      * Разделитель методов в заголовке Allow.
+     *
+     * @var string
      */
     private const string ALLOW_SEPARATOR = ', ';
 

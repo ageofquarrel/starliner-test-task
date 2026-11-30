@@ -7,26 +7,41 @@ namespace Tests\Unit\Services\Cache;
 use App\Services\Cache\FileRouteCache;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Тесты файлового кэша маршрутов.
+ */
 final class FileRouteCacheTest extends TestCase
 {
     private string $dir;
 
+    /**
+     * Выбирает уникальную временную директорию кэша перед каждым тестом.
+     */
     protected function setUp(): void
     {
         $this->dir = sys_get_temp_dir() . '/route_cache_' . bin2hex(random_bytes(4));
     }
 
+    /**
+     * Удаляет временную директорию кэша после каждого теста.
+     */
     protected function tearDown(): void
     {
         array_map('unlink', glob($this->dir . '/*') ?: []);
         @rmdir($this->dir);
     }
 
+    /**
+     * Отсутствующий ключ даёт null.
+     */
     public function testMissReturnsNull(): void
     {
         self::assertNull((new FileRouteCache($this->dir, 60))->get('nope'));
     }
 
+    /**
+     * Сохранённое значение возвращается без изменений, включая кириллицу.
+     */
     public function testStoredValueIsReturnedIncludingCyrillic(): void
     {
         $cache = new FileRouteCache($this->dir, 60);
@@ -37,6 +52,9 @@ final class FileRouteCacheTest extends TestCase
         self::assertSame($value, $cache->get('k'));
     }
 
+    /**
+     * Устаревшая запись считается промахом и удаляется.
+     */
     public function testExpiredEntryIsMissAndRemoved(): void
     {
         $cache = new FileRouteCache($this->dir, -1);
@@ -46,6 +64,9 @@ final class FileRouteCacheTest extends TestCase
         self::assertSame([], glob($this->dir . '/*.json'));
     }
 
+    /**
+     * Повреждённый файл кэша считается промахом.
+     */
     public function testCorruptedFileIsMiss(): void
     {
         $cache = new FileRouteCache($this->dir, 60);
@@ -55,6 +76,9 @@ final class FileRouteCacheTest extends TestCase
         self::assertNull($cache->get('k'));
     }
 
+    /**
+     * Недоступная для записи директория не приводит к исключению.
+     */
     public function testUnwritableDirectoryDoesNotThrow(): void
     {
         $cache = new FileRouteCache('/proc/nonexistent/cache', 60);
@@ -63,6 +87,9 @@ final class FileRouteCacheTest extends TestCase
         self::assertNull($cache->get('k'));
     }
 
+    /**
+     * Разные ключи хранятся независимо.
+     */
     public function testKeysDoNotCollide(): void
     {
         $cache = new FileRouteCache($this->dir, 60);

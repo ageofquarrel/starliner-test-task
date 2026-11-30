@@ -4,7 +4,7 @@
     var API_URL = '/api/train-route';
     var JSON_CONTENT_TYPE = 'application/json';
 
-    // HTTP-статусы ответов бэкенда (совпадают с App\Http\ResponseCodesEnum и лимитом nginx).
+    // HTTP-статусы ответов бэкенда (совпадают с App\Enums\ResponseCodesEnum и лимитом nginx).
     var HTTP_STATUS = {
         OK: 200,
         UNPROCESSABLE_ENTITY: 422,

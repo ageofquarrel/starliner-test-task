@@ -10,8 +10,14 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
+/**
+ * Тесты приложения.
+ */
 final class AppTest extends TestCase
 {
+    /**
+     * Обращение к приложению до его создания бросает исключение.
+     */
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
     public function testInstanceBeforeBootstrapThrows(): void

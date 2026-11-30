@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Services;
 
 use App\DTO\TrainRouteDTO;
+use App\Exceptions\ProviderRejectedInputException;
+use App\Exceptions\ProviderUnavailableException;
+use App\Exceptions\TrainServiceException;
 use App\Services\Cache\FileRouteCache;
-use App\Services\Soap\ProviderRejectedInputException;
-use App\Services\Soap\ProviderUnavailableException;
-use App\Services\Soap\TrainServiceException;
 use App\Services\TrainRouteService;
 use App\Support\ErrorMessages;
 use LogicException;
@@ -19,6 +19,9 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\FixtureTrainClient;
 use Throwable;
 
+/**
+ * Тесты сервиса получения маршрута: вызов клиента, кэш, проверка ответа и логирование.
+ */
 final class TrainRouteServiceTest extends TestCase
 {
     private TestHandler $log;
@@ -26,11 +29,17 @@ final class TrainRouteServiceTest extends TestCase
     /** @var list<string> */
     private array $cacheDirs = [];
 
+    /**
+     * Создаёт тестовый хендлер лога перед каждым тестом.
+     */
     protected function setUp(): void
     {
         $this->log = new TestHandler();
     }
 
+    /**
+     * Сервис передаёт параметры DTO клиенту и возвращает разобранный маршрут.
+     */
     public function testReturnsParsedRouteAndPassesDtoToClient(): void
     {
         $client = FixtureTrainClient::fromFixture('success_multi');
@@ -45,6 +54,9 @@ final class TrainRouteServiceTest extends TestCase
         );
     }
 
+    /**
+     * Схлопнутые одиночные элементы ответа обрабатываются как списки.
+     */
     public function testSingleCollapsedElementsAreHandled(): void
     {
         $route = $this->service(FixtureTrainClient::fromFixture('success_single'))->getRoute($this->dto());
@@ -53,6 +65,9 @@ final class TrainRouteServiceTest extends TestCase
         self::assertCount(1, $route->routes()[0]['stops']);
     }
 
+    /**
+     * Повторный такой же запрос обслуживается из кэша без вызова SOAP.
+     */
     public function testSecondIdenticalRequestIsServedFromCache(): void
     {
         $cache = $this->cache();
@@ -67,6 +82,9 @@ final class TrainRouteServiceTest extends TestCase
         self::assertTrue($this->log->hasInfoThatContains('train_route.cache_hit'));
     }
 
+    /**
+     * Запросы с разными параметрами кэшируются раздельно.
+     */
     public function testDifferentParametersAreNotSharedInCache(): void
     {
         $client = FixtureTrainClient::fromFixture('success_multi');
@@ -78,6 +96,9 @@ final class TrainRouteServiceTest extends TestCase
         self::assertCount(2, $client->calls);
     }
 
+    /**
+     * Ошибки провайдера не кэшируются.
+     */
     public function testFailuresAreNeverCached(): void
     {
         $cache = $this->cache();
@@ -94,6 +115,9 @@ final class TrainRouteServiceTest extends TestCase
         self::assertCount(1, $ok->calls);
     }
 
+    /**
+     * Недоступность провайдера внутри обычного ответа не кэшируется.
+     */
     public function testOutageInsideNormalResponseIsNotCached(): void
     {
         $cache = $this->cache();
@@ -110,6 +134,9 @@ final class TrainRouteServiceTest extends TestCase
         self::assertCount(1, $ok->calls);
     }
 
+    /**
+     * Создаёт файловый кэш во временной директории, которая удаляется после теста.
+     */
     private function cache(): FileRouteCache
     {
         $dir = sys_get_temp_dir() . '/svc_cache_' . bin2hex(random_bytes(4));
@@ -118,6 +145,9 @@ final class TrainRouteServiceTest extends TestCase
         return new FileRouteCache($dir, 60);
     }
 
+    /**
+     * Удаляет временные директории кэша после каждого теста.
+     */
     protected function tearDown(): void
     {
         foreach ($this->cacheDirs as $dir) {
@@ -126,6 +156,9 @@ final class TrainRouteServiceTest extends TestCase
         }
     }
 
+    /**
+     * Логируются запрос и успешный результат, ошибок в логе нет.
+     */
     public function testLogsRequestAndSuccess(): void
     {
         $this->service(FixtureTrainClient::fromFixture('success_multi'))->getRoute($this->dto());
@@ -136,6 +169,9 @@ final class TrainRouteServiceTest extends TestCase
         self::assertSame('016А', $this->log->getRecords()[0]->context['train']);
     }
 
+    /**
+     * Недоступность провайдера пробрасывается тем же исключением и логируется как ошибка.
+     */
     public function testClientProviderUnavailableIsRethrownSameInstanceAndLogged(): void
     {
         $failure = ProviderUnavailableException::unavailable();
@@ -148,6 +184,9 @@ final class TrainRouteServiceTest extends TestCase
         self::assertSame(ProviderUnavailableException::class, $this->errorContext()['exception']);
     }
 
+    /**
+     * Ошибка во входных данных от провайдера логируется как warning, а не error.
+     */
     public function testUserInputErrorFromProviderIsLoggedAsWarningNotError(): void
     {
         $failure = new ProviderRejectedInputException('raw', ['to' => 'x']);
@@ -163,6 +202,9 @@ final class TrainRouteServiceTest extends TestCase
         self::assertFalse($this->log->hasRecords(Level::Error));
     }
 
+    /**
+     * Ошибка сервиса пробрасывается тем же исключением и логируется с сообщением.
+     */
     public function testClientGenericServiceExceptionIsRethrownSameInstanceAndLogged(): void
     {
         $failure = new TrainServiceException('boom');
@@ -175,6 +217,9 @@ final class TrainRouteServiceTest extends TestCase
         self::assertSame('boom', $this->errorContext()['message']);
     }
 
+    /**
+     * Недоступность провайдера внутри обычного ответа превращается в ProviderUnavailableException.
+     */
     public function testProviderOutageInsideRegularResponseBecomesProviderUnavailable(): void
     {
         $client = FixtureTrainClient::fromFixture('provider_unavailable_field');
@@ -190,6 +235,9 @@ final class TrainRouteServiceTest extends TestCase
         }
     }
 
+    /**
+     * Пустой ответ провайдера отклоняется.
+     */
     public function testEmptyResponseIsRejected(): void
     {
         $this->expectException(TrainServiceException::class);
@@ -202,6 +250,9 @@ final class TrainRouteServiceTest extends TestCase
         }
     }
 
+    /**
+     * Ответ без описания поезда и маршрутов отклоняется.
+     */
     public function testResponseWithoutDescriptionAndRoutesIsRejected(): void
     {
         $client = FixtureTrainClient::returning((object) ['return' => (object) ['something' => 'else']]);
@@ -212,6 +263,9 @@ final class TrainRouteServiceTest extends TestCase
         $this->service($client)->getRoute($this->dto());
     }
 
+    /**
+     * Непредвиденное исключение клиента не перехватывается сервисом.
+     */
     public function testUnexpectedNonServiceExceptionIsNotSwallowed(): void
     {
         $this->expectException(LogicException::class);
@@ -219,6 +273,9 @@ final class TrainRouteServiceTest extends TestCase
         $this->service(FixtureTrainClient::failing(new LogicException('bug')))->getRoute($this->dto());
     }
 
+    /**
+     * Выполняет действие и возвращает брошенное им исключение; если исключения нет, тест падает.
+     */
     private function thrownBy(callable $action): Throwable
     {
         try {
@@ -230,7 +287,9 @@ final class TrainRouteServiceTest extends TestCase
         self::fail('Expected the action to throw');
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Возвращает контекст первой записи лога с уровнем error; если её нет, тест падает.
+     */
     private function errorContext(): array
     {
         foreach ($this->log->getRecords() as $record) {
@@ -242,11 +301,17 @@ final class TrainRouteServiceTest extends TestCase
         self::fail('No error record was logged');
     }
 
+    /**
+     * Создаёт сервис с указанным клиентом и тестовым логгером, без кэша.
+     */
     private function service(FixtureTrainClient $client): TrainRouteService
     {
         return new TrainRouteService($client, new Logger('test', [$this->log]));
     }
 
+    /**
+     * Возвращает типовые параметры запроса маршрута.
+     */
     private function dto(): TrainRouteDTO
     {
         return new TrainRouteDTO('016А', '2000000', '2004000', 1, 2);

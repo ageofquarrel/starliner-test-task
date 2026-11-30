@@ -15,14 +15,45 @@ use Random\RandomException;
  */
 final class FileRouteCache implements RouteCache
 {
+    /**
+     * Расширение файла записи кэша.
+     *
+     * @var string
+     */
     private const string FILE_EXTENSION = '.json';
+
+    /**
+     * Расширение временного файла, который потом атомарно переименовывается в запись.
+     *
+     * @var string
+     */
     private const string TMP_EXTENSION = '.tmp';
+
+    /**
+     * Алгоритм хеширования ключа в имя файла.
+     *
+     * @var string
+     */
     private const string KEY_HASH_ALGORITHM = 'sha256';
+
+    /**
+     * Длина случайной части имени временного файла, байт.
+     *
+     * @var int
+     */
     private const int TMP_NAME_BYTES = 8;
+
+    /**
+     * Права на создаваемую директорию кэша.
+     *
+     * @var int
+     */
     private const int DIRECTORY_PERMISSIONS = 0775;
 
     /**
      * Время жизни записи по умолчанию, секунды.
+     *
+     * @var int
      */
     public const int DEFAULT_TTL = 300;
 

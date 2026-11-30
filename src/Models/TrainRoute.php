@@ -12,7 +12,7 @@ final class TrainRoute extends Model
     /**
      * Создаёт маршрут из ответа SOAP-метода trainRoute.
      */
-    public static function fromSoapResponse(object $raw): static
+    public static function fromSoapResponse(object $raw): self
     {
         $root = $raw->return ?? $raw;
 
@@ -26,7 +26,7 @@ final class TrainRoute extends Model
         );
         $routes = array_values($routes);
 
-        return new static([
+        return new self([
             'train_description' => $description,
             'routes' => $routes,
         ]);

@@ -8,8 +8,14 @@ use App\Http\Request;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Тесты HTTP-запроса.
+ */
 final class RequestTest extends TestCase
 {
+    /**
+     * Корректный JSON-объект декодируется в массив.
+     */
     public function testDecodesValidJsonObject(): void
     {
         self::assertSame(
@@ -18,23 +24,35 @@ final class RequestTest extends TestCase
         );
     }
 
+    /**
+     * Пустое тело даёт пустой массив.
+     */
     public function testEmptyBodyDecodesToEmptyArray(): void
     {
         self::assertSame([], Request::decodeJson(''));
         self::assertSame([], Request::decodeJson('   '));
     }
 
+    /**
+     * Некорректный JSON даёт пустой массив.
+     */
     public function testInvalidJsonDecodesToEmptyArray(): void
     {
         self::assertSame([], Request::decodeJson('{not json'));
     }
 
+    /**
+     * JSON-скаляр даёт пустой массив.
+     */
     public function testNonObjectJsonDecodesToEmptyArray(): void
     {
         self::assertSame([], Request::decodeJson('"just a string"'));
         self::assertSame([], Request::decodeJson('123'));
     }
 
+    /**
+     * json() разбирает тело запроса.
+     */
     public function testJsonReadsTheRawBody(): void
     {
         $request = new Request('POST', '/api/train-route', [], '{"train":"016А"}');
@@ -42,11 +60,17 @@ final class RequestTest extends TestCase
         self::assertSame(['train' => '016А'], $request->json());
     }
 
+    /**
+     * У запроса без тела json() возвращает пустой массив.
+     */
     public function testJsonOfRequestWithoutBodyIsEmpty(): void
     {
         self::assertSame([], (new Request('POST', '/'))->json());
     }
 
+    /**
+     * fromGlobals() приводит метод к верхнему регистру и убирает из пути слеш в конце и query-строку.
+     */
     public function testFromGlobalsNormalizesMethodAndPath(): void
     {
         $backup = $_SERVER;
@@ -63,7 +87,9 @@ final class RequestTest extends TestCase
         self::assertSame('/api/train-route', $request->path());
     }
 
-    /** @return array<string, array{0: string, 1: ?array}> */
+    /**
+     * Тела запроса и ожидаемый результат строгого разбора.
+     */
     public static function parseJsonCases(): array
     {
         return [
@@ -82,12 +108,18 @@ final class RequestTest extends TestCase
         ];
     }
 
+    /**
+     * parseJson() принимает только JSON-объект, для всего остального возвращает null.
+     */
     #[DataProvider('parseJsonCases')]
     public function testParseJsonIsStrict(string $raw, ?array $expected): void
     {
         self::assertSame($expected, (new Request('POST', '/', [], $raw))->parseJson());
     }
 
+    /**
+     * Заголовок ищется без учёта регистра имени.
+     */
     public function testHeaderLookupIsCaseInsensitive(): void
     {
         $request = new Request('POST', '/', [], '', ['Content-Type' => 'application/json']);
@@ -96,6 +128,9 @@ final class RequestTest extends TestCase
         self::assertNull($request->header('X-Missing'));
     }
 
+    /**
+     * isJson() распознаёт application/json с параметрами и в любом регистре и отвергает похожие типы.
+     */
     #[DataProvider('contentTypes')]
     public function testIsJson(?string $type, bool $expected): void
     {
@@ -104,7 +139,9 @@ final class RequestTest extends TestCase
         self::assertSame($expected, $request->isJson());
     }
 
-    /** @return array<string, array{0: ?string, 1: bool}> */
+    /**
+     * Значения Content-Type и ожидаемый результат isJson().
+     */
     public static function contentTypes(): array
     {
         return [
@@ -119,6 +156,9 @@ final class RequestTest extends TestCase
         ];
     }
 
+    /**
+     * fromGlobals() берёт Content-Type из $_SERVER.
+     */
     public function testFromGlobalsReadsContentType(): void
     {
         $backup = $_SERVER;
@@ -133,6 +173,9 @@ final class RequestTest extends TestCase
         self::assertTrue($request->isJson());
     }
 
+    /**
+     * queryString() возвращает параметр строкой или значение по умолчанию.
+     */
     public function testQueryStringAccessor(): void
     {
         $request = new Request('GET', '/', ['page' => 2]);
