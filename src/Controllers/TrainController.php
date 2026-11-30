@@ -18,6 +18,9 @@ use App\Services\TrainRouteService;
 use App\Support\ErrorMessages;
 use App\Validation\TrainRouteRequestValidator;
 
+/**
+ * API получения маршрута поезда: принимает JSON от фронтенда и отдаёт маршрут или ошибку.
+ */
 final class TrainController extends Controller
 {
     /**
@@ -37,6 +40,11 @@ final class TrainController extends Controller
         $this->service = $service ?? $this->createService();
     }
 
+    /**
+     * Собирает сервис маршрутов: SOAP-клиент Nexta, логгер и файловый кеш (если он включён в конфиге).
+     *
+     * @throws \RuntimeException
+     */
     private function createService(): TrainRouteService
     {
         $app = App::instance();
@@ -52,6 +60,13 @@ final class TrainController extends Controller
 
     /**
      * Получение маршрута.
+     *
+     * Требует Content-Type: application/json и корректный JSON-объект в теле, валидирует
+     * входные данные и запрашивает маршрут у сервиса. Ожидаемые ошибки (валидация, ошибки
+     * провайдера) отдаются JSON-ом с соответствующим статусом.
+     *
+     * @throws HttpException
+     * @throws \JsonException
      */
     public function route(): Response
     {

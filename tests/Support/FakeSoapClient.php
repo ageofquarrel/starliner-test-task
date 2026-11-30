@@ -14,11 +14,19 @@ final class FakeSoapClient extends SoapClient
 {
     public array $calls = [];
 
+    /**
+     * Инициализация.
+     */
     public function __construct(private readonly mixed $response)
     {
         // Конструктор родителя (загрузка WSDL) намеренно не вызывается.
     }
 
+    /**
+     * Запоминает вызов SOAP-метода и возвращает заданный ответ или бросает заданное исключение.
+     *
+     * @throws \Throwable
+     */
     public function __call(string $name, array $args): mixed
     {
         $this->calls[] = [$name, $args];

@@ -39,6 +39,9 @@ final class ProviderErrorTranslator
 
     private const MAX_CLIENT_MESSAGE_LENGTH = 300;
 
+    /**
+     * Переводит SoapFault в исключение приложения; исходный текст сохраняется в сообщении для лога.
+     */
     public static function translate(SoapFault $fault): TrainServiceException
     {
         $text = $fault->getMessage();
@@ -67,7 +70,10 @@ final class ProviderErrorTranslator
         );
     }
 
-    /** Бизнес-ошибки провайдера имеют числовой код; транспортные — HTTP, WSDL, Server, Client и т. п. */
+    /**
+     * Проверяет, что ошибка пришла от провайдера: у бизнес-ошибок числовой faultcode,
+     * у транспортных — HTTP, WSDL, Server, Client и т. п.
+     */
     private static function isBusinessFault(SoapFault $fault): bool
     {
         $code = (string) ($fault->faultcode ?? '');
@@ -75,7 +81,9 @@ final class ProviderErrorTranslator
         return $code !== '' && ctype_digit($code);
     }
 
-    /** @return array<string, string> */
+    /**
+     * Извлекает ошибки по полям формы из текста ошибки провайдера; неизвестные параметры пропускаются.
+     */
     private static function fieldErrors(string $text): array
     {
         $type = match (true) {
@@ -101,7 +109,9 @@ final class ProviderErrorTranslator
         return $errors;
     }
 
-    /** Убирает технические хвосты: «[request.X]», «(6240)», лишние пробелы. */
+    /**
+     * Убирает из текста ошибки технические хвосты («[request.X]», «(6240)», лишние пробелы) и ограничивает длину.
+     */
     private static function sanitize(string $text): string
     {
         $text = preg_replace(['/\[[^\]]*\]/u', '/\(\d+\)/u', '/\s+/u'], ['', '', ' '], $text) ?? '';

@@ -13,6 +13,9 @@ use App\Services\Soap\TrainServiceException;
 use App\Support\ErrorMessages;
 use Psr\Log\LoggerInterface;
 
+/**
+ * Сервис получения маршрута поезда: кеш, вызов SOAP-клиента, проверка и разбор ответа, логирование.
+ */
 final class TrainRouteService
 {
     /**
@@ -26,9 +29,12 @@ final class TrainRouteService
     }
 
     /**
-     * Получения маршрута.
+     * Получение маршрута.
+     *
+     * Сначала ищет маршрут в кеше, затем запрашивает у провайдера. В кеш попадают только успешные ответы.
      *
      * @throws TrainServiceException
+     * @throws \JsonException
      */
     public function getRoute(TrainRouteDTO $dto): TrainRoute
     {
@@ -89,6 +95,8 @@ final class TrainRouteService
     }
 
     /**
+     * Проверяет, что ответ провайдера не содержит ошибки и не пустой.
+     *
      * Провайдер может сообщить о своей ошибке внутри обычного ответа (не SoapFault),
      * например в поле error/note, поэтому маркер ищется во всём теле ответа.
      *

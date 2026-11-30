@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+/**
+ * HTTP-статусы, которые использует приложение.
+ */
 enum ResponseCodesEnum: int
 {
     case Ok = 200;

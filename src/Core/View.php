@@ -6,10 +6,16 @@ namespace App\Core;
 
 use Smarty;
 
+/**
+ * Обёртка над Smarty для рендеринга шаблонов.
+ */
 final class View
 {
     private Smarty $smarty;
 
+    /**
+     * Инициализация.
+     */
     public function __construct(string $basePath)
     {
         $this->smarty = new Smarty();
@@ -18,7 +24,11 @@ final class View
         $this->smarty->setCacheDir($basePath . '/storage/cache/smarty');
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * Рендерит шаблон с переданными данными и возвращает HTML.
+     *
+     * @throws \SmartyException
+     */
     public function render(string $template, array $data = []): string
     {
         foreach ($data as $key => $value) {

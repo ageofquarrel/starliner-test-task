@@ -13,6 +13,9 @@ use Monolog\Logger as Monolog;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
+/**
+ * Приложение: загружает окружение, создаёт логгер, шаблонизатор и роутер; доступно как синглтон.
+ */
 final class App
 {
     private static ?self $instance = null;
@@ -24,6 +27,9 @@ final class App
     /** @var array<string, array<string, mixed>> */
     private array $configCache = [];
 
+    /**
+     * Инициализация.
+     */
     private function __construct(private readonly string $basePath, private readonly string $requestId = '')
     {
         $this->loadEnv();
@@ -34,11 +40,19 @@ final class App
         self::$instance = $this;
     }
 
+    /**
+     * Создаёт приложение и регистрирует его как текущий экземпляр.
+     */
     public static function create(string $basePath, string $requestId = ''): self
     {
         return new self($basePath, $requestId);
     }
 
+    /**
+     * Возвращает текущий экземпляр приложения.
+     *
+     * @throws \RuntimeException
+     */
     public static function instance(): self
     {
         if (self::$instance === null) {
@@ -48,32 +62,51 @@ final class App
         return self::$instance;
     }
 
+    /**
+     * Возвращает роутер.
+     */
     public function router(): Router
     {
         return $this->router;
     }
 
+    /**
+     * Возвращает шаблонизатор.
+     */
     public function view(): View
     {
         return $this->view;
     }
 
+    /**
+     * Возвращает логгер приложения.
+     */
     public function logger(): LoggerInterface
     {
         return $this->logger;
     }
 
+    /**
+     * Возвращает абсолютный путь внутри проекта (или корень проекта, если путь не указан).
+     */
     public function basePath(string $path = ''): string
     {
         return $path === '' ? $this->basePath : $this->basePath . '/' . ltrim($path, '/');
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Загружает конфиг из config/{name}.php и кеширует его на время запроса.
+     *
+     * @throws \RuntimeException
+     */
     public function config(string $name): array
     {
         return $this->configCache[$name] ??= require $this->basePath . "/config/{$name}.php";
     }
 
+    /**
+     * Загружает переменные окружения из .env, если файл существует.
+     */
     private function loadEnv(): void
     {
         $envFile = $this->basePath . '/.env';
@@ -83,6 +116,11 @@ final class App
         }
     }
 
+    /**
+     * Создаёт логгер в storage/logs/app.log с request_id в каждой записи.
+     *
+     * Сломанный лог-файл не должен ронять запрос, поэтому ошибки записи подавляются.
+     */
     private function createLogger(): LoggerInterface
     {
         $logDir = $this->basePath . '/storage/logs';

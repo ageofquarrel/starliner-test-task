@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+/**
+ * HTTP-запрос: метод, путь, query-параметры, тело и заголовки.
+ */
 final class Request
 {
+    /**
+     * Инициализация.
+     */
     public function __construct(
         private readonly string $method,
         private readonly string $path,
@@ -16,6 +22,9 @@ final class Request
     ) {
     }
 
+    /**
+     * Создаёт запрос из суперглобальных переменных; путь нормализуется (без завершающего слеша).
+     */
     public static function fromGlobals(): self
     {
         $uri = $_SERVER['REQUEST_URI'] ?? '/';
@@ -31,22 +40,33 @@ final class Request
         );
     }
 
+    /**
+     * Возвращает HTTP-метод в верхнем регистре.
+     */
     public function method(): string
     {
         return $this->method;
     }
 
+    /**
+     * Возвращает путь запроса без query-строки.
+     */
     public function path(): string
     {
         return $this->path;
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Возвращает query-параметры.
+     */
     public function query(): array
     {
         return $this->query;
     }
 
+    /**
+     * Возвращает query-параметр строкой или значение по умолчанию.
+     */
     public function queryString(string $key, ?string $default = null): ?string
     {
         $value = $this->query[$key] ?? $default;
@@ -54,6 +74,9 @@ final class Request
         return $value === null ? null : (string) $value;
     }
 
+    /**
+     * Возвращает заголовок запроса без учёта регистра имени или null, если его нет.
+     */
     public function header(string $name): ?string
     {
         foreach ($this->headers as $key => $value) {
@@ -65,7 +88,9 @@ final class Request
         return null;
     }
 
-    /** Content-Type запроса — application/json (параметры вроде charset допустимы). */
+    /**
+     * Проверяет, что Content-Type запроса — application/json (параметры вроде charset допустимы).
+     */
     public function isJson(): bool
     {
         $type = strtolower(trim(explode(';', (string) $this->header('Content-Type'))[0]));
@@ -73,16 +98,18 @@ final class Request
         return $type === 'application/json';
     }
 
-    /** @return array<string, mixed> декодированное JSON-тело запроса или [], если оно отсутствует или некорректно */
+    /**
+     * Возвращает декодированное JSON-тело или пустой массив, если тело отсутствует или некорректно.
+     */
     public function json(): array
     {
         return self::decodeJson($this->rawBody);
     }
 
     /**
-     * Строгий разбор тела: null, если тело пустое, не является корректным JSON или не JSON-объект.
+     * Строго разбирает тело запроса.
      *
-     * @return array<string, mixed>|null
+     * Возвращает null, если тело пустое, не является корректным JSON или не JSON-объект.
      */
     public function parseJson(): ?array
     {
@@ -101,7 +128,9 @@ final class Request
         }
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * Декодирует JSON-строку в массив; для пустой строки, некорректного JSON и скаляров возвращает пустой массив.
+     */
     public static function decodeJson(string $raw): array
     {
         if (trim($raw) === '') {

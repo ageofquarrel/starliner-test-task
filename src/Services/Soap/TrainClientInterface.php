@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services\Soap;
 
+/**
+ * Клиент сервиса расписаний поездов.
+ */
 interface TrainClientInterface
 {
     /**
-     * Вызывает trainRoute SOAP операцию и возвращает сырой ответ.
+     * Вызывает SOAP-операцию trainRoute и возвращает сырой ответ.
      *
      * @throws TrainServiceException
      */

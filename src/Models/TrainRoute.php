@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+/**
+ * Маршрут поезда: описание поезда и список маршрутов с остановками.
+ */
 final class TrainRoute extends Model
 {
+    /**
+     * Создаёт маршрут из ответа SOAP-метода trainRoute.
+     */
     public static function fromSoapResponse(object $raw): static
     {
         $root = $raw->return ?? $raw;
@@ -26,16 +32,25 @@ final class TrainRoute extends Model
         ]);
     }
 
+    /**
+     * Возвращает описание поезда или null, если провайдер его не прислал.
+     */
     public function description(): ?array
     {
         return $this->get('train_description');
     }
 
+    /**
+     * Возвращает маршруты с остановками.
+     */
     public function routes(): array
     {
         return $this->get('routes', []);
     }
 
+    /**
+     * Преобразует описание поезда из ответа SOAP в массив.
+     */
     private static function mapDescription(object $description): array
     {
         return [
@@ -55,6 +70,9 @@ final class TrainRoute extends Model
         ];
     }
 
+    /**
+     * Преобразует маршрут из ответа SOAP в массив с названием, началом, концом и остановками.
+     */
     private static function mapRoute(object $route): array
     {
         $stops = array_map(
@@ -76,10 +94,10 @@ final class TrainRoute extends Model
     }
 
     /**
+     * Приводит повторяющийся элемент ответа к списку объектов.
+     *
      * SoapClient превращает элемент с maxOccurs="unbounded" в одиночный объект,
      * если экземпляр всего один, вместо массива из одного элемента.
-     *
-     * @return list<object>
      */
     private static function normalizeList(mixed $value): array
     {
@@ -92,6 +110,9 @@ final class TrainRoute extends Model
         return array_values(array_filter($items, 'is_object'));
     }
 
+    /**
+     * Приводит скалярное значение к строке; для null и не-скаляров возвращает null.
+     */
     private static function str(mixed $value): ?string
     {
         return is_scalar($value) ? (string) $value : null;

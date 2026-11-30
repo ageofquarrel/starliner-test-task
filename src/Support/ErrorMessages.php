@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+/**
+ * Тексты сообщений об ошибках для клиента и логов.
+ */
 final class ErrorMessages
 {
     public const NOT_FOUND = 'Not found';

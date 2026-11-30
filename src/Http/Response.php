@@ -6,6 +6,9 @@ namespace App\Http;
 
 use App\Support\ErrorMessages;
 
+/**
+ * HTTP-ответ: тело, статус и заголовки. Неизменяемый.
+ */
 final class Response
 {
     /**
@@ -21,6 +24,9 @@ final class Response
         'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), payment=()',
     ];
 
+    /**
+     * Инициализация.
+     */
     public function __construct(
         private readonly string $body,
         private readonly ResponseCodesEnum $status = ResponseCodesEnum::Ok,
@@ -28,17 +34,27 @@ final class Response
     ) {
     }
 
+    /**
+     * Создаёт HTML-ответ.
+     */
     public static function html(string $body, ResponseCodesEnum $status = ResponseCodesEnum::Ok): self
     {
         return new self($body, $status, ['Content-Type' => 'text/html; charset=utf-8']);
     }
 
+    /**
+     * Создаёт HTML-ответ 404.
+     */
     public static function notFound(string $body = ErrorMessages::NOT_FOUND): self
     {
         return self::html($body, ResponseCodesEnum::NotFound);
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * Создаёт JSON-ответ.
+     *
+     * Кириллица и слеши не экранируются, невалидный UTF-8 заменяется, чтобы ответ всегда был корректным JSON.
+     */
     public static function json(array $data, ResponseCodesEnum $status = ResponseCodesEnum::Ok): self
     {
         return new self(
@@ -48,34 +64,49 @@ final class Response
         );
     }
 
+    /**
+     * Возвращает HTTP-статус.
+     */
     public function status(): ResponseCodesEnum
     {
         return $this->status;
     }
 
-    /** @return array<string, string> */
+    /**
+     * Возвращает заголовки, заданные для ответа (без заголовков безопасности по умолчанию).
+     */
     public function headers(): array
     {
         return $this->headers;
     }
 
+    /**
+     * Возвращает тело ответа.
+     */
     public function body(): string
     {
         return $this->body;
     }
 
-    /** @param array<string, string> $headers */
+    /**
+     * Возвращает копию ответа с добавленными заголовками.
+     */
     public function withHeaders(array $headers): self
     {
         return new self($this->body, $this->status, [...$this->headers, ...$headers]);
     }
 
-    /** @return array<string, string> заголовки, фактически отправляемые клиенту */
+    /**
+     * Возвращает заголовки, фактически отправляемые клиенту: заголовки безопасности плюс заголовки ответа.
+     */
     public function finalHeaders(): array
     {
         return [...self::SECURITY_HEADERS, ...$this->headers];
     }
 
+    /**
+     * Отправляет статус, заголовки и тело клиенту.
+     */
     public function send(): void
     {
         http_response_code($this->status->value);

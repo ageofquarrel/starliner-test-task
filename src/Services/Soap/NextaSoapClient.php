@@ -8,6 +8,9 @@ use App\Support\ErrorMessages;
 use SoapClient;
 use SoapFault;
 
+/**
+ * SOAP-клиент сервиса расписаний Nexta (метод trainRoute).
+ */
 final class NextaSoapClient implements TrainClientInterface
 {
     /**
@@ -19,6 +22,11 @@ final class NextaSoapClient implements TrainClientInterface
 
     /**
      * Получение маршрута.
+     *
+     * Вызывает trainRoute и возвращает сырой ответ. SoapFault переводится в понятную
+     * пользователю ошибку через ProviderErrorTranslator.
+     *
+     * @throws TrainServiceException
      */
     public function fetchRoute(string $train, string $from, string $to, int $day, int $month): object
     {
@@ -57,16 +65,27 @@ final class NextaSoapClient implements TrainClientInterface
         return $response;
     }
 
+    /**
+     * Возвращает XML последнего SOAP-запроса (для отладки).
+     */
     public function lastRequestXml(): ?string
     {
         return $this->client?->__getLastRequest();
     }
 
+    /**
+     * Возвращает XML последнего SOAP-ответа (для отладки).
+     */
     public function lastResponseXml(): ?string
     {
         return $this->client?->__getLastResponse();
     }
 
+    /**
+     * Создаёт SoapClient при первом обращении (загрузка WSDL) и переиспользует его.
+     *
+     * @throws TrainServiceException
+     */
     private function client(): SoapClient
     {
         if ($this->client !== null) {

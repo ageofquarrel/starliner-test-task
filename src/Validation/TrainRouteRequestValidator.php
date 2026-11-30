@@ -6,6 +6,9 @@ namespace App\Validation;
 
 use App\Support\ErrorMessages;
 
+/**
+ * Валидация и нормализация параметров запроса маршрута.
+ */
 final class TrainRouteRequestValidator
 {
     /**
@@ -28,6 +31,10 @@ final class TrainRouteRequestValidator
     private const STATION_PATTERN = '/^[0-9]{4,8}$/';
 
     /**
+     * Проверяет входные данные и возвращает нормализованные значения.
+     *
+     * Номер поезда приводится к верхнему регистру, латинские двойники заменяются кириллицей.
+     *
      * @throws ValidationException
      */
     public static function validate(array $input): array
@@ -91,11 +98,17 @@ final class TrainRouteRequestValidator
         ];
     }
 
+    /**
+     * Приводит номер поезда к верхнему регистру и заменяет латинские двойники кириллическими буквами.
+     */
     private static function normalizeTrain(string $train): string
     {
         return strtr(mb_strtoupper($train), self::LATIN_TO_CYRILLIC);
     }
 
+    /**
+     * Приводит скалярное значение к обрезанной строке; для не-скаляров возвращает пустую строку.
+     */
     private static function str(mixed $value): string
     {
         if (!is_scalar($value)) {
@@ -105,6 +118,9 @@ final class TrainRouteRequestValidator
         return trim((string) $value);
     }
 
+    /**
+     * Приводит значение к целому числу или возвращает null, если это не целое.
+     */
     private static function int(mixed $value): ?int
     {
         $int = filter_var(is_string($value) ? trim($value) : $value, FILTER_VALIDATE_INT);

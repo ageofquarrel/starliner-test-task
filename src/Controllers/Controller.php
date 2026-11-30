@@ -10,26 +10,41 @@ use App\Http\Response;
 use App\Http\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 
+/**
+ * Базовый контроллер: доступ к шаблонизатору и запросу, хелперы для HTML- и JSON-ответов.
+ */
 abstract class Controller
 {
+    /**
+     * Инициализация.
+     */
     public function __construct(
         protected View $view,
         protected Request $request,
     ) {
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * Рендерит шаблон Smarty и возвращает HTML-ответ.
+     *
+     * @throws \SmartyException
+     */
     protected function render(string $template, array $data = []): Response
     {
         return Response::html($this->view->render($template, $data));
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * Возвращает JSON-ответ с указанным HTTP-статусом.
+     */
     protected function json(array $data, ResponseCodesEnum $status = ResponseCodesEnum::Ok): Response
     {
         return Response::json($data, $status);
     }
 
+    /**
+     * Возвращает HTML-ответ 404.
+     */
     protected function notFound(string $body = ErrorMessages::NOT_FOUND): Response
     {
         return Response::notFound($body);

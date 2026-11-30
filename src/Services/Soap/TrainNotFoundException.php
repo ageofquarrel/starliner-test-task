@@ -12,11 +12,17 @@ use App\Support\ErrorMessages;
  */
 final class TrainNotFoundException extends TrainServiceException
 {
+    /**
+     * Возвращает HTTP-статус 404.
+     */
     public function httpStatus(): ResponseCodesEnum
     {
         return ResponseCodesEnum::NotFound;
     }
 
+    /**
+     * Возвращает тело ответа с сообщением «маршрут не найден».
+     */
     public function toPayload(): array
     {
         return ['success' => false, 'message' => ErrorMessages::TRAIN_NOT_FOUND];

@@ -9,15 +9,23 @@ use App\Http\Request;
 use App\Http\ResponseCodesEnum;
 use App\Support\ErrorMessages;
 
+/**
+ * Роутер: сопоставляет метод и путь запроса с контроллером и действием.
+ */
 final class Router
 {
-    /** @param array<string, array<string, array{0: class-string, 1: string}>> $routes */
+    /**
+     * Инициализация.
+     */
     public function __construct(private readonly array $routes)
     {
     }
 
     /**
-     * @return array{0: class-string, 1: string, 2: array<int, string>}
+     * Находит обработчик запроса: класс контроллера, действие и параметры из пути.
+     *
+     * HEAD обрабатывается как GET. Если путь существует, но метод не подходит, — 405 с заголовком Allow,
+     * если пути нет — 404.
      *
      * @throws HttpException
      */
@@ -43,7 +51,9 @@ final class Router
         throw new HttpException(ResponseCodesEnum::NotFound, ErrorMessages::NOT_FOUND);
     }
 
-    /** @return list<string> */
+    /**
+     * Возвращает HTTP-методы, для которых зарегистрирован указанный путь.
+     */
     private function allowedMethods(string $path): array
     {
         $allowed = [];
@@ -64,7 +74,9 @@ final class Router
         return $allowed;
     }
 
-    /** @return array<int, string>|null */
+    /**
+     * Сопоставляет путь с шаблоном маршрута и возвращает параметры из {плейсхолдеров} или null.
+     */
     private function match(string $pattern, string $path): ?array
     {
         $regex = preg_replace('#\{([a-zA-Z_]+)\}#', '([^/]+)', $pattern);

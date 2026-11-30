@@ -7,15 +7,23 @@ namespace App\Services\Cache;
 use JsonException;
 
 /**
- * Файловый кеш с TTL. Значения хранятся как JSON (без unserialize), запись атомарна.
- * Любая ошибка ввода-вывода — это просто промах кеша: он не должен ронять запрос.
+ * Файловый кеш маршрутов с TTL.
+ *
+ * Значения хранятся как JSON (без unserialize), запись атомарна. Любая ошибка
+ * ввода-вывода — это просто промах кеша: он не должен ронять запрос.
  */
 final class FileRouteCache implements RouteCache
 {
+    /**
+     * Инициализация.
+     */
     public function __construct(private readonly string $dir, private readonly int $ttl)
     {
     }
 
+    /**
+     * Возвращает значение из кеша или null, если записи нет, она устарела или повреждена.
+     */
     public function get(string $key): ?array
     {
         $file = $this->path($key);
@@ -46,6 +54,11 @@ final class FileRouteCache implements RouteCache
         return $entry['data'];
     }
 
+    /**
+     * Сохраняет значение в кеш; ошибки записи игнорируются.
+     *
+     * @throws \Random\RandomException
+     */
     public function set(string $key, array $value): void
     {
         if (!is_dir($this->dir) && !@mkdir($this->dir, 0775, true) && !is_dir($this->dir)) {
@@ -68,6 +81,9 @@ final class FileRouteCache implements RouteCache
         }
     }
 
+    /**
+     * Возвращает путь к файлу кеша для ключа.
+     */
     private function path(string $key): string
     {
         return $this->dir . '/' . hash('sha256', $key) . '.json';

@@ -10,15 +10,15 @@ use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
- * Превращает всё, что не поймали контроллеры, в ответ: HttpException сохраняет свои
- * статус и заголовки, всё остальное логируется и становится общей ошибкой 500 без подробностей.
- * Пути /api/* получают JSON, остальные пути — HTML.
+ * Превращает всё, что не поймали контроллеры, в ответ.
+ *
+ * HttpException сохраняет свои статус и заголовки, всё остальное логируется и становится
+ * общей ошибкой 500 без подробностей. Пути /api/* получают JSON, остальные — HTML.
  */
 final class ErrorHandler
 {
     /**
-     * @param Closure(): LoggerInterface $loggerProvider создаётся лениво: приложение могло упасть ещё до появления логгера
-     * @param Closure(string): void|null $fallbackLog используется, если сломан сам логгер; по умолчанию error_log()
+     * Инициализация.
      */
     public function __construct(
         private readonly Closure $loggerProvider,
@@ -26,6 +26,9 @@ final class ErrorHandler
     ) {
     }
 
+    /**
+     * Строит ответ для необработанного исключения.
+     */
     public function handle(Throwable $e, Request $request): Response
     {
         if ($e instanceof HttpException) {
@@ -37,7 +40,9 @@ final class ErrorHandler
         return $this->respond($request, ResponseCodesEnum::InternalServerError, ErrorMessages::INTERNAL_ERROR);
     }
 
-    /** @param array<string, string> $headers */
+    /**
+     * Формирует JSON- или HTML-ответ с ошибкой в зависимости от пути запроса.
+     */
     private function respond(Request $request, ResponseCodesEnum $status, string $message, array $headers = []): Response
     {
         $response = str_starts_with($request->path(), '/api/')
@@ -47,6 +52,9 @@ final class ErrorHandler
         return $response->withHeaders($headers);
     }
 
+    /**
+     * Логирует исключение; если сломан сам логгер, пишет в резервный лог (по умолчанию error_log()).
+     */
     private function log(Throwable $e): void
     {
         $context = [

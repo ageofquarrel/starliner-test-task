@@ -6,9 +6,14 @@ namespace App\Http;
 
 use RuntimeException;
 
+/**
+ * HTTP-ошибка с кодом ответа и дополнительными заголовками (например, Allow для 405).
+ */
 final class HttpException extends RuntimeException
 {
-    /** @param array<string, string> $headers */
+    /**
+     * Инициализация.
+     */
     public function __construct(
         private readonly ResponseCodesEnum $status,
         string $message,
@@ -17,12 +22,17 @@ final class HttpException extends RuntimeException
         parent::__construct($message);
     }
 
+    /**
+     * Возвращает HTTP-статус.
+     */
     public function status(): ResponseCodesEnum
     {
         return $this->status;
     }
 
-    /** @return array<string, string> */
+    /**
+     * Возвращает дополнительные заголовки ответа.
+     */
     public function headers(): array
     {
         return $this->headers;

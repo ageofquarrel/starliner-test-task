@@ -12,10 +12,16 @@ use Monolog\Processor\ProcessorInterface;
  */
 final class RequestIdProcessor implements ProcessorInterface
 {
+    /**
+     * Инициализация.
+     */
     public function __construct(private readonly string $requestId)
     {
     }
 
+    /**
+     * Добавляет request_id в extra записи лога.
+     */
     public function __invoke(LogRecord $record): LogRecord
     {
         $record->extra['request_id'] = $this->requestId;
