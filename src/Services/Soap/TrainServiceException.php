@@ -25,7 +25,7 @@ class TrainServiceException extends RuntimeException implements ClientFacingExce
         private readonly ?string $clientMessage = null,
         ?Throwable $previous = null
     ) {
-        parent::__construct($message, 0, $previous);
+        parent::__construct($message, previous: $previous);
     }
 
     /**

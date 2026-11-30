@@ -9,6 +9,7 @@ use App\Http\Request;
 use App\Http\Response;
 use App\Http\ResponseCodesEnum;
 use App\Support\ErrorMessages;
+use SmartyException;
 
 /**
  * Базовый контроллер: доступ к шаблонизатору и запросу, хелперы для HTML- и JSON-ответов.
@@ -27,7 +28,7 @@ abstract class Controller
     /**
      * Рендерит шаблон Smarty и возвращает HTML-ответ.
      *
-     * @throws \SmartyException
+     * @throws SmartyException
      */
     protected function render(string $template, array $data = []): Response
     {

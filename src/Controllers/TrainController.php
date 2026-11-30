@@ -12,17 +12,22 @@ use App\Http\HttpException;
 use App\Http\Request;
 use App\Http\Response;
 use App\Http\ResponseCodesEnum;
-use App\Services\Soap\NextaSoapClient;
 use App\Services\Cache\FileRouteCache;
+use App\Services\Soap\NextaSoapClient;
 use App\Services\TrainRouteService;
 use App\Support\ErrorMessages;
 use App\Validation\TrainRouteRequestValidator;
+use JsonException;
+use RuntimeException;
 
 /**
  * API получения маршрута поезда: принимает JSON от фронтенда и отдаёт маршрут или ошибку.
  */
 final class TrainController extends Controller
 {
+    private const string CONFIG_NAME = 'nexta';
+    private const string CACHE_DIR = 'storage/cache/routes';
+
     /**
      * Сервис для получения и работы с маршрутами.
      *
@@ -43,18 +48,18 @@ final class TrainController extends Controller
     /**
      * Собирает сервис маршрутов: SOAP-клиент Nexta, логгер и файловый кеш (если он включён в конфиге).
      *
-     * @throws \RuntimeException
+     * @throws RuntimeException
      */
     private function createService(): TrainRouteService
     {
         $app = App::instance();
-        $config = $app->config('nexta');
+        $config = $app->config(self::CONFIG_NAME);
         $ttl = (int) $config['cache_ttl'];
 
         return new TrainRouteService(
             new NextaSoapClient($config),
             $app->logger(),
-            $ttl > 0 ? new FileRouteCache($app->basePath('storage/cache/routes'), $ttl) : null,
+            $ttl > 0 ? new FileRouteCache($app->basePath(self::CACHE_DIR), $ttl) : null,
         );
     }
 
@@ -66,7 +71,7 @@ final class TrainController extends Controller
      * провайдера) отдаются JSON-ом с соответствующим статусом.
      *
      * @throws HttpException
-     * @throws \JsonException
+     * @throws JsonException
      */
     public function route(): Response
     {

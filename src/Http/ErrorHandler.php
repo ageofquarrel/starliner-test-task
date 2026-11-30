@@ -18,6 +18,15 @@ use Throwable;
 final class ErrorHandler
 {
     /**
+     * Префикс путей API: для них ошибка отдаётся JSON-ом, для остальных — HTML.
+     */
+    private const string API_PATH_PREFIX = '/api/';
+
+    private const string LOG_EVENT = 'unhandled_exception';
+    private const string FALLBACK_LOG_PREFIX = '[unhandled] ';
+    private const string HTML_ENCODING = 'UTF-8';
+
+    /**
      * Инициализация.
      */
     public function __construct(
@@ -45,9 +54,9 @@ final class ErrorHandler
      */
     private function respond(Request $request, ResponseCodesEnum $status, string $message, array $headers = []): Response
     {
-        $response = str_starts_with($request->path(), '/api/')
+        $response = str_starts_with($request->path(), self::API_PATH_PREFIX)
             ? Response::json(['success' => false, 'message' => $message], $status)
-            : Response::html(htmlspecialchars($message, ENT_QUOTES, 'UTF-8'), $status);
+            : Response::html(htmlspecialchars($message, ENT_QUOTES, self::HTML_ENCODING), $status);
 
         return $response->withHeaders($headers);
     }
@@ -65,9 +74,9 @@ final class ErrorHandler
         ];
 
         try {
-            ($this->loggerProvider)()->error('unhandled_exception', $context);
+            ($this->loggerProvider)()->error(self::LOG_EVENT, $context);
         } catch (Throwable) {
-            $line = '[unhandled] ' . json_encode($context, JSON_UNESCAPED_UNICODE);
+            $line = self::FALLBACK_LOG_PREFIX . json_encode($context, JSON_UNESCAPED_UNICODE);
 
             $this->fallbackLog !== null ? ($this->fallbackLog)($line) : error_log($line);
         }

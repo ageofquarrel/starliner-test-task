@@ -25,7 +25,7 @@ final class FakeSoapClient extends SoapClient
     /**
      * Запоминает вызов SOAP-метода и возвращает заданный ответ или бросает заданное исключение.
      *
-     * @throws \Throwable
+     * @throws Throwable
      */
     public function __call(string $name, array $args): mixed
     {

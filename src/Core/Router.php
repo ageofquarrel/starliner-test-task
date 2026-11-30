@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Http\Header;
 use App\Http\HttpException;
 use App\Http\Request;
 use App\Http\ResponseCodesEnum;
@@ -14,6 +15,21 @@ use App\Support\ErrorMessages;
  */
 final class Router
 {
+    /**
+     * Плейсхолдер в шаблоне маршрута: {name}.
+     */
+    private const string PLACEHOLDER_PATTERN = '#\{([a-zA-Z_]+)\}#';
+
+    /**
+     * Чем заменяется плейсхолдер: любой сегмент пути без слеша.
+     */
+    private const string PLACEHOLDER_REGEX = '([^/]+)';
+
+    /**
+     * Разделитель методов в заголовке Allow.
+     */
+    private const string ALLOW_SEPARATOR = ', ';
+
     /**
      * Инициализация.
      */
@@ -32,7 +48,7 @@ final class Router
     public function dispatch(Request $request): array
     {
         // HEAD обрабатывается как GET (тело отбрасывает веб-сервер).
-        $method = $request->method() === 'HEAD' ? 'GET' : $request->method();
+        $method = $request->method() === Request::METHOD_HEAD ? Request::METHOD_GET : $request->method();
 
         foreach (($this->routes[$method] ?? []) as $pattern => $handler) {
             $params = $this->match($pattern, $request->path());
@@ -45,7 +61,7 @@ final class Router
         $allowed = $this->allowedMethods($request->path());
 
         if ($allowed !== []) {
-            throw new HttpException(ResponseCodesEnum::MethodNotAllowed, ErrorMessages::METHOD_NOT_ALLOWED, ['Allow' => implode(', ', $allowed)]);
+            throw new HttpException(ResponseCodesEnum::MethodNotAllowed, ErrorMessages::METHOD_NOT_ALLOWED, [Header::ALLOW => implode(self::ALLOW_SEPARATOR, $allowed)]);
         }
 
         throw new HttpException(ResponseCodesEnum::NotFound, ErrorMessages::NOT_FOUND);
@@ -67,8 +83,8 @@ final class Router
             }
         }
 
-        if (in_array('GET', $allowed, true)) {
-            $allowed[] = 'HEAD';
+        if (in_array(Request::METHOD_GET, $allowed, true)) {
+            $allowed[] = Request::METHOD_HEAD;
         }
 
         return $allowed;
@@ -79,8 +95,7 @@ final class Router
      */
     private function match(string $pattern, string $path): ?array
     {
-        $regex = preg_replace('#\{([a-zA-Z_]+)\}#', '([^/]+)', $pattern);
-        $regex = '#^' . $regex . '$#';
+        $regex = '#^' . preg_replace(self::PLACEHOLDER_PATTERN, self::PLACEHOLDER_REGEX, $pattern) . '$#';
 
         if (!preg_match($regex, $path, $matches)) {
             return null;

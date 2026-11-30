@@ -28,9 +28,9 @@ final class ProviderErrorTranslator
 
     /** [поле][тип ошибки] => сообщение. */
     private const FIELD_MESSAGES = [
-        'from' => ['not_found' => ErrorMessages::PROVIDER_FROM_NOT_FOUND, 'invalid' => ErrorMessages::PROVIDER_FROM_INVALID],
-        'to' => ['not_found' => ErrorMessages::PROVIDER_TO_NOT_FOUND, 'invalid' => ErrorMessages::PROVIDER_TO_INVALID],
-        'train' => ['not_found' => ErrorMessages::PROVIDER_TRAIN_NOT_FOUND, 'invalid' => ErrorMessages::PROVIDER_TRAIN_INVALID],
+        'from' => [self::TYPE_NOT_FOUND => ErrorMessages::PROVIDER_FROM_NOT_FOUND, self::TYPE_INVALID => ErrorMessages::PROVIDER_FROM_INVALID],
+        'to' => [self::TYPE_NOT_FOUND => ErrorMessages::PROVIDER_TO_NOT_FOUND, self::TYPE_INVALID => ErrorMessages::PROVIDER_TO_INVALID],
+        'train' => [self::TYPE_NOT_FOUND => ErrorMessages::PROVIDER_TRAIN_NOT_FOUND, self::TYPE_INVALID => ErrorMessages::PROVIDER_TRAIN_INVALID],
     ];
 
     private const NOT_FOUND_MARKER = 'не найдено в справочнике';
@@ -38,6 +38,24 @@ final class ProviderErrorTranslator
     private const OPERATION_FAILED_MARKER = 'Операция завершилась неуспешно на стороне поставщика';
 
     private const MAX_CLIENT_MESSAGE_LENGTH = 300;
+    private const string TRUNCATION_SUFFIX = '…';
+
+    /**
+     * Типы ошибок по параметру: значение не найдено в справочнике / некорректно.
+     */
+    private const string TYPE_NOT_FOUND = 'not_found';
+    private const string TYPE_INVALID = 'invalid';
+
+    /**
+     * Имя параметра провайдера в тексте ошибки: 'request.Origin'.
+     */
+    private const string PARAM_PATTERN = "/'request\\.([A-Za-z]+)'/";
+
+    /**
+     * Технические хвосты в тексте ошибки и чем они заменяются: «[request.X]», «(6240)», повторные пробелы.
+     */
+    private const array SANITIZE_PATTERNS = ['/\[[^\]]*\]/u', '/\(\d+\)/u', '/\s+/u'];
+    private const array SANITIZE_REPLACEMENTS = ['', '', ' '];
 
     /**
      * Переводит SoapFault в исключение приложения; исходный текст сохраняется в сообщении для лога.
@@ -87,12 +105,12 @@ final class ProviderErrorTranslator
     private static function fieldErrors(string $text): array
     {
         $type = match (true) {
-            mb_stripos($text, self::NOT_FOUND_MARKER) !== false => 'not_found',
-            mb_stripos($text, self::INVALID_MARKER) !== false => 'invalid',
+            mb_stripos($text, self::NOT_FOUND_MARKER) !== false => self::TYPE_NOT_FOUND,
+            mb_stripos($text, self::INVALID_MARKER) !== false => self::TYPE_INVALID,
             default => null,
         };
 
-        if ($type === null || !preg_match_all("/'request\\.([A-Za-z]+)'/", $text, $matches)) {
+        if ($type === null || !preg_match_all(self::PARAM_PATTERN, $text, $matches)) {
             return [];
         }
 
@@ -114,11 +132,11 @@ final class ProviderErrorTranslator
      */
     private static function sanitize(string $text): string
     {
-        $text = preg_replace(['/\[[^\]]*\]/u', '/\(\d+\)/u', '/\s+/u'], ['', '', ' '], $text) ?? '';
+        $text = preg_replace(self::SANITIZE_PATTERNS, self::SANITIZE_REPLACEMENTS, $text) ?? '';
         $text = trim($text);
 
         return mb_strlen($text) > self::MAX_CLIENT_MESSAGE_LENGTH
-            ? mb_substr($text, 0, self::MAX_CLIENT_MESSAGE_LENGTH) . '…'
+            ? mb_substr($text, 0, self::MAX_CLIENT_MESSAGE_LENGTH) . self::TRUNCATION_SUFFIX
             : $text;
     }
 }

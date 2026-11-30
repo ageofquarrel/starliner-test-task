@@ -107,7 +107,7 @@ final class TrainRoute extends Model
 
         $items = is_array($value) ? array_values($value) : [$value];
 
-        return array_values(array_filter($items, 'is_object'));
+        return array_values(array_filter($items, is_object(...)));
     }
 
     /**

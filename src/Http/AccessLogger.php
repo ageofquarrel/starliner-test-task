@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Http;
 
 use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 
 /**
  * Пишет одну строку лога на запрос: метод, путь, HTTP-статус и время выполнения.
  */
 final class AccessLogger
 {
-    private const NANOSECONDS_PER_MILLISECOND = 1_000_000;
+    private const int NANOSECONDS_PER_MILLISECOND = 1_000_000;
+    private const int DURATION_PRECISION = 1;
+    private const string LOG_EVENT = 'http.request';
 
     /**
      * Инициализация.
@@ -27,11 +30,11 @@ final class AccessLogger
     {
         $status = $response->status()->value;
 
-        $this->logger->log($status >= ResponseCodesEnum::InternalServerError->value ? 'error' : 'info', 'http.request', [
+        $this->logger->log($status >= ResponseCodesEnum::InternalServerError->value ? LogLevel::ERROR : LogLevel::INFO, self::LOG_EVENT, [
             'method' => $request->method(),
             'path' => $request->path(),
             'status' => $status,
-            'duration_ms' => round((hrtime(true) - $startedAtNs) / self::NANOSECONDS_PER_MILLISECOND, 1),
+            'duration_ms' => round((hrtime(true) - $startedAtNs) / self::NANOSECONDS_PER_MILLISECOND, self::DURATION_PRECISION),
         ]);
     }
 }

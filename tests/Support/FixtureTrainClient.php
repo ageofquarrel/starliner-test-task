@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Services\Soap\TrainClientInterface;
+use JsonException;
 use Throwable;
 
 /**
@@ -24,7 +25,7 @@ final class FixtureTrainClient implements TrainClientInterface
     /**
      * Создаёт клиент, который возвращает ответ из фикстуры tests/Fixtures/soap/{name}.json.
      *
-     * @throws \JsonException
+     * @throws JsonException
      */
     public static function fromFixture(string $name): self
     {
@@ -52,7 +53,7 @@ final class FixtureTrainClient implements TrainClientInterface
     /**
      * Запоминает параметры вызова и возвращает заданный ответ или бросает заданное исключение.
      *
-     * @throws \Throwable
+     * @throws Throwable
      */
     public function fetchRoute(string $train, string $from, string $to, int $day, int $month): object
     {

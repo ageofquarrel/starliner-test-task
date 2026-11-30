@@ -9,6 +9,7 @@ namespace App\Support;
  */
 final class ErrorMessages
 {
+    public const APP_NOT_BOOTSTRAPPED = 'App has not been bootstrapped yet.';
     public const NOT_FOUND = 'Not found';
     public const METHOD_NOT_ALLOWED = 'Method not allowed';
     public const UNSUPPORTED_MEDIA_TYPE = 'Запрос должен быть отправлен с Content-Type: application/json.';

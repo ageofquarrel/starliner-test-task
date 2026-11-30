@@ -14,6 +14,11 @@ use SoapFault;
 final class NextaSoapClient implements TrainClientInterface
 {
     /**
+     * Таймаут запроса к сервису по умолчанию, секунды.
+     */
+    public const int DEFAULT_TIMEOUT = 20;
+
+    /**
      * Инициализация.
      */
     public function __construct(private readonly array $config, private ?SoapClient $client = null)
@@ -92,7 +97,7 @@ final class NextaSoapClient implements TrainClientInterface
             return $this->client;
         }
 
-        $timeout = (int) ($this->config['timeout'] ?? 20);
+        $timeout = (int) ($this->config['timeout'] ?? self::DEFAULT_TIMEOUT);
         ini_set('default_socket_timeout', (string) $timeout);
 
         try {

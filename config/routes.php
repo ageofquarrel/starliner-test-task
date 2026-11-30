@@ -2,12 +2,13 @@
 
 use App\Controllers\HomeController;
 use App\Controllers\TrainController;
+use App\Http\Request;
 
 return [
-    'GET' => [
+    Request::METHOD_GET => [
         '/' => [HomeController::class, 'index'],
     ],
-    'POST' => [
+    Request::METHOD_POST => [
         '/api/train-route' => [TrainController::class, 'route'],
     ],
 ];

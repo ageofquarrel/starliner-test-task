@@ -4,11 +4,22 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use JsonException;
+
 /**
  * HTTP-запрос: метод, путь, query-параметры, тело и заголовки.
  */
 final class Request
 {
+    public const string METHOD_GET = 'GET';
+    public const string METHOD_HEAD = 'HEAD';
+    public const string METHOD_POST = 'POST';
+
+    /**
+     * MIME-тип JSON-тела запроса.
+     */
+    private const string JSON_MIME_TYPE = 'application/json';
+
     /**
      * Инициализация.
      */
@@ -32,11 +43,11 @@ final class Request
         $path = rtrim($path, '/') ?: '/';
 
         return new self(
-            strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+            strtoupper($_SERVER['REQUEST_METHOD'] ?? self::METHOD_GET),
             $path,
             $_GET,
             file_get_contents('php://input') ?: '',
-            ['Content-Type' => (string) ($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '')],
+            [Header::CONTENT_TYPE => (string) ($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '')],
         );
     }
 
@@ -93,9 +104,9 @@ final class Request
      */
     public function isJson(): bool
     {
-        $type = strtolower(trim(explode(';', (string) $this->header('Content-Type'))[0]));
+        $type = strtolower(trim(explode(';', (string) $this->header(Header::CONTENT_TYPE))[0]));
 
-        return $type === 'application/json';
+        return $type === self::JSON_MIME_TYPE;
     }
 
     /**
@@ -118,12 +129,12 @@ final class Request
         }
 
         try {
-            if (!is_object(json_decode($this->rawBody, false, 512, JSON_THROW_ON_ERROR))) {
+            if (!is_object(json_decode($this->rawBody, false, flags: JSON_THROW_ON_ERROR))) {
                 return null;
             }
 
-            return json_decode($this->rawBody, true, 512, JSON_THROW_ON_ERROR);
-        } catch (\JsonException) {
+            return json_decode($this->rawBody, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
             return null;
         }
     }

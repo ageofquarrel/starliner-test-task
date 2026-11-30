@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Cache;
 
 use JsonException;
+use Random\RandomException;
 
 /**
  * Файловый кеш маршрутов с TTL.
@@ -14,6 +15,17 @@ use JsonException;
  */
 final class FileRouteCache implements RouteCache
 {
+    private const string FILE_EXTENSION = '.json';
+    private const string TMP_EXTENSION = '.tmp';
+    private const string KEY_HASH_ALGORITHM = 'sha256';
+    private const int TMP_NAME_BYTES = 8;
+    private const int DIRECTORY_PERMISSIONS = 0775;
+
+    /**
+     * Время жизни записи по умолчанию, секунды.
+     */
+    public const int DEFAULT_TTL = 300;
+
     /**
      * Инициализация.
      */
@@ -34,7 +46,7 @@ final class FileRouteCache implements RouteCache
         }
 
         try {
-            $entry = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+            $entry = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             @unlink($file);
 
@@ -57,11 +69,11 @@ final class FileRouteCache implements RouteCache
     /**
      * Сохраняет значение в кеш; ошибки записи игнорируются.
      *
-     * @throws \Random\RandomException
+     * @throws RandomException
      */
     public function set(string $key, array $value): void
     {
-        if (!is_dir($this->dir) && !@mkdir($this->dir, 0775, true) && !is_dir($this->dir)) {
+        if (!is_dir($this->dir) && !@mkdir($this->dir, self::DIRECTORY_PERMISSIONS, true) && !is_dir($this->dir)) {
             return;
         }
 
@@ -74,7 +86,7 @@ final class FileRouteCache implements RouteCache
             return;
         }
 
-        $tmp = $this->dir . '/' . bin2hex(random_bytes(8)) . '.tmp';
+        $tmp = $this->dir . '/' . bin2hex(random_bytes(self::TMP_NAME_BYTES)) . self::TMP_EXTENSION;
 
         if (@file_put_contents($tmp, $payload) === false || !@rename($tmp, $this->path($key))) {
             @unlink($tmp);
@@ -86,6 +98,6 @@ final class FileRouteCache implements RouteCache
      */
     private function path(string $key): string
     {
-        return $this->dir . '/' . hash('sha256', $key) . '.json';
+        return $this->dir . '/' . hash(self::KEY_HASH_ALGORITHM, $key) . self::FILE_EXTENSION;
     }
 }

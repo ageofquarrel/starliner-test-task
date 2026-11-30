@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Support\ErrorMessages;
 use App\Support\RequestIdProcessor;
 use Dotenv\Dotenv;
 use Monolog\Handler\StreamHandler;
@@ -18,6 +19,13 @@ use RuntimeException;
  */
 final class App
 {
+    private const string ROUTES_CONFIG = '/config/routes.php';
+    private const string ENV_FILE = '/.env';
+    private const string LOG_DIR = '/storage/logs';
+    private const string LOG_FILE = '/app.log';
+    private const string LOG_CHANNEL = 'app';
+    private const int DIRECTORY_PERMISSIONS = 0775;
+
     private static ?self $instance = null;
 
     private Router $router;
@@ -35,7 +43,7 @@ final class App
         $this->loadEnv();
         $this->logger = $this->createLogger();
         $this->view = new View($this->basePath);
-        $this->router = new Router(require $this->basePath . '/config/routes.php');
+        $this->router = new Router(require $this->basePath . self::ROUTES_CONFIG);
 
         self::$instance = $this;
     }
@@ -51,12 +59,12 @@ final class App
     /**
      * Возвращает текущий экземпляр приложения.
      *
-     * @throws \RuntimeException
+     * @throws RuntimeException
      */
     public static function instance(): self
     {
         if (self::$instance === null) {
-            throw new RuntimeException('App has not been bootstrapped yet.');
+            throw new RuntimeException(ErrorMessages::APP_NOT_BOOTSTRAPPED);
         }
 
         return self::$instance;
@@ -97,7 +105,7 @@ final class App
     /**
      * Загружает конфиг из config/{name}.php и кеширует его на время запроса.
      *
-     * @throws \RuntimeException
+     * @throws RuntimeException
      */
     public function config(string $name): array
     {
@@ -109,7 +117,7 @@ final class App
      */
     private function loadEnv(): void
     {
-        $envFile = $this->basePath . '/.env';
+        $envFile = $this->basePath . self::ENV_FILE;
 
         if (is_file($envFile)) {
             Dotenv::createImmutable($this->basePath)->load();
@@ -123,20 +131,20 @@ final class App
      */
     private function createLogger(): LoggerInterface
     {
-        $logDir = $this->basePath . '/storage/logs';
+        $logDir = $this->basePath . self::LOG_DIR;
 
         if (!is_dir($logDir)) {
-            @mkdir($logDir, 0775, true);
+            @mkdir($logDir, self::DIRECTORY_PERMISSIONS, true);
         }
 
-        $logger = new Monolog('app');
+        $logger = new Monolog(self::LOG_CHANNEL);
 
         if ($this->requestId !== '') {
             $logger->pushProcessor(new RequestIdProcessor($this->requestId));
         }
 
         // Сломанный лог-файл никогда не должен ронять запрос.
-        $logger->pushHandler(new WhatFailureGroupHandler([new StreamHandler($logDir . '/app.log', Level::Debug)]));
+        $logger->pushHandler(new WhatFailureGroupHandler([new StreamHandler($logDir . self::LOG_FILE, Level::Debug)]));
 
         return $logger;
     }

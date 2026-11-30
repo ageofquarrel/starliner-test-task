@@ -11,6 +11,9 @@ use App\Support\ErrorMessages;
  */
 final class Response
 {
+    private const string CONTENT_TYPE_HTML = 'text/html; charset=utf-8';
+    private const string CONTENT_TYPE_JSON = 'application/json; charset=utf-8';
+
     /**
      * Заголовки безопасности по умолчанию. Задаются в приложении, а не только в nginx,
      * чтобы работали и со встроенным сервером (php -S). Явно заданные заголовки ответа имеют приоритет.
@@ -39,7 +42,7 @@ final class Response
      */
     public static function html(string $body, ResponseCodesEnum $status = ResponseCodesEnum::Ok): self
     {
-        return new self($body, $status, ['Content-Type' => 'text/html; charset=utf-8']);
+        return new self($body, $status, [Header::CONTENT_TYPE => self::CONTENT_TYPE_HTML]);
     }
 
     /**
@@ -60,7 +63,7 @@ final class Response
         return new self(
             json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR),
             $status,
-            ['Content-Type' => 'application/json; charset=utf-8'],
+            [Header::CONTENT_TYPE => self::CONTENT_TYPE_JSON],
         );
     }
 
@@ -110,7 +113,7 @@ final class Response
     public function send(): void
     {
         http_response_code($this->status->value);
-        header_remove('X-Powered-By');
+        header_remove(Header::POWERED_BY);
 
         foreach ($this->finalHeaders() as $name => $value) {
             header("{$name}: {$value}");

@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Services\Cache\FileRouteCache;
+use App\Services\Soap\NextaSoapClient;
+
 /**
  * Обязательные параметры не имеют значений по умолчанию: без них приложение
  * падает с понятной ошибкой (в лог), а не работает с зашитыми в код учётными данными.
@@ -27,7 +30,7 @@ return [
     'represent_id' => $env('NEXTA_REPRESENT_ID'),
     'language' => $env('NEXTA_LANGUAGE'),
     'currency' => $env('NEXTA_CURRENCY'),
-    'timeout' => ((int) $env('NEXTA_TIMEOUT')) ?: 20,
+    'timeout' => ((int) $env('NEXTA_TIMEOUT')) ?: NextaSoapClient::DEFAULT_TIMEOUT,
     // Время жизни кеша маршрутов в секундах; 0 — кеш выключен.
-    'cache_ttl' => $env('NEXTA_CACHE_TTL') === '' ? 300 : max(0, (int) $env('NEXTA_CACHE_TTL')),
+    'cache_ttl' => $env('NEXTA_CACHE_TTL') === '' ? FileRouteCache::DEFAULT_TTL : max(0, (int) $env('NEXTA_CACHE_TTL')),
 ];

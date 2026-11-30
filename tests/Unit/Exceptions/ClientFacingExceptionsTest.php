@@ -12,6 +12,7 @@ use App\Services\Soap\TrainServiceException;
 use App\Support\ErrorMessages;
 use App\Validation\ValidationException;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /** Как каждое исключение показывается клиенту API (статус + тело JSON). */
 final class ClientFacingExceptionsTest extends TestCase
@@ -55,7 +56,7 @@ final class ClientFacingExceptionsTest extends TestCase
 
     public function testTrainServiceExceptionKeepsPreviousException(): void
     {
-        $previous = new \RuntimeException('root cause');
+        $previous = new RuntimeException('root cause');
 
         self::assertSame($previous, (new TrainServiceException('x', null, $previous))->getPrevious());
     }

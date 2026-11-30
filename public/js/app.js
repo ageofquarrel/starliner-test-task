@@ -1,7 +1,19 @@
 (function () {
     'use strict';
 
+    var API_URL = '/api/train-route';
+    var JSON_CONTENT_TYPE = 'application/json';
+
+    // HTTP-статусы ответов бэкенда (совпадают с App\Http\ResponseCodesEnum и лимитом nginx).
+    var HTTP_STATUS = {
+        OK: 200,
+        UNPROCESSABLE_ENTITY: 422,
+        TOO_MANY_REQUESTS: 429,
+        SERVICE_UNAVAILABLE: 503,
+    };
+
     var TRAIN_PATTERN = /^[0-9]{1,4}[А-ЯЁ]{0,3}$/;
+    var STATION_PATTERN = /^[0-9]{4,8}$/;
     // Латинские двойники кириллических букв (как на бэкенде): 016A -> 016А.
     var LATIN_TO_CYRILLIC = {
         A: 'А', B: 'В', C: 'С', E: 'Е', H: 'Н', K: 'К',
@@ -13,7 +25,6 @@
             return LATIN_TO_CYRILLIC[ch] || ch;
         });
     }
-    var STATION_PATTERN = /^[0-9]{4,8}$/;
 
     var form = document.getElementById('train-form');
     var submitBtn = document.getElementById('submit-btn');
@@ -31,7 +42,7 @@
      */
     function todayIso() {
         var now = new Date();
-        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        var pad = function (n) { return String(n).padStart(2, '0'); };
 
         return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
     }
@@ -295,9 +306,9 @@
 
         setLoading(true);
 
-        fetch('/api/train-route', {
+        fetch(API_URL, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': JSON_CONTENT_TYPE },
             body: JSON.stringify(validation.payload),
         })
             .then(function (response) {
@@ -310,23 +321,23 @@
             .then(function (result) {
                 var body = result.body;
 
-                if (result.status === 200 && body.success) {
+                if (result.status === HTTP_STATUS.OK && body.success) {
                     renderResult(body.data || {});
                     return;
                 }
 
-                if (result.status === 422 && body.errors) {
+                if (result.status === HTTP_STATUS.UNPROCESSABLE_ENTITY && body.errors) {
                     showFieldErrors(body.errors);
                     showMessage(body.message || 'Проверьте правильность заполнения формы.', 'error');
                     return;
                 }
 
-                if (result.status === 429) {
+                if (result.status === HTTP_STATUS.TOO_MANY_REQUESTS) {
                     showMessage(body.message || 'Слишком много запросов. Повторите попытку позже.', 'warning');
                     return;
                 }
 
-                if (result.status === 503) {
+                if (result.status === HTTP_STATUS.SERVICE_UNAVAILABLE) {
                     showMessage(body.message || 'Сервис временно недоступен.', 'warning');
                     return;
                 }

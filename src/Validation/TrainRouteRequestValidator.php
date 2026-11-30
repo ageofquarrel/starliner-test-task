@@ -30,6 +30,17 @@ final class TrainRouteRequestValidator
     */
     private const STATION_PATTERN = '/^[0-9]{4,8}$/';
 
+    private const int MIN_DAY = 1;
+    private const int MAX_DAY = 31;
+    private const int MIN_MONTH = 1;
+    private const int MAX_MONTH = 12;
+
+    /**
+     * Год для проверки существования даты: сервис принимает только день и месяц,
+     * поэтому берётся високосный год, чтобы 29 февраля считалось существующей датой.
+     */
+    private const int LEAP_YEAR = 2024;
+
     /**
      * Проверяет входные данные и возвращает нормализованные значения.
      *
@@ -71,16 +82,16 @@ final class TrainRouteRequestValidator
             $errors['to'] = ErrorMessages::STATIONS_EQUAL;
         }
 
-        if ($day === null || $day < 1 || $day > 31) {
+        if ($day === null || $day < self::MIN_DAY || $day > self::MAX_DAY) {
             $errors['day'] = ErrorMessages::DAY_INVALID;
         }
 
-        if ($month === null || $month < 1 || $month > 12) {
+        if ($month === null || $month < self::MIN_MONTH || $month > self::MAX_MONTH) {
             $errors['month'] = ErrorMessages::MONTH_INVALID;
         }
 
         if ($day !== null && $month !== null && !isset($errors['day']) && !isset($errors['month'])) {
-            if (!checkdate($month, $day, 2024)) {
+            if (!checkdate($month, $day, self::LEAP_YEAR)) {
                 $errors['day'] = ErrorMessages::DATE_NOT_EXISTS;
             }
         }

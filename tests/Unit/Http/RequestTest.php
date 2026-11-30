@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Http;
 
 use App\Http\Request;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class RequestTest extends TestCase
@@ -81,7 +82,7 @@ final class RequestTest extends TestCase
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('parseJsonCases')]
+    #[DataProvider('parseJsonCases')]
     public function testParseJsonIsStrict(string $raw, ?array $expected): void
     {
         self::assertSame($expected, (new Request('POST', '/', [], $raw))->parseJson());
@@ -95,7 +96,7 @@ final class RequestTest extends TestCase
         self::assertNull($request->header('X-Missing'));
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('contentTypes')]
+    #[DataProvider('contentTypes')]
     public function testIsJson(?string $type, bool $expected): void
     {
         $request = new Request('POST', '/', [], '', $type === null ? [] : ['Content-Type' => $type]);

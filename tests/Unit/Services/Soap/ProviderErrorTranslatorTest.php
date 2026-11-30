@@ -25,6 +25,12 @@ final class ProviderErrorTranslatorTest extends TestCase
     private const TRAIN_INVALID = "Некорректное значение параметра(ов) 'request.TrainNumber' [request.TrainNumber] (6240)";
     private const OPERATION_FAILED = 'Операция завершилась неуспешно на стороне поставщика услуг.  (6240)';
 
+    /**
+     * Лимит длины текста провайдера для клиента и суффикс обрезки (как в ProviderErrorTranslator).
+     */
+    private const int MAX_CLIENT_MESSAGE_LENGTH = 300;
+    private const string TRUNCATION_SUFFIX = '…';
+
     private static function fault(string $message, string $code = '6240'): SoapFault
     {
         return new SoapFault($code, $message);
@@ -118,7 +124,7 @@ final class ProviderErrorTranslatorTest extends TestCase
         $e = ProviderErrorTranslator::translate(self::fault(str_repeat('а', 1000) . ' (6240)'));
 
         self::assertLessThanOrEqual(
-            mb_strlen(ErrorMessages::PROVIDER_MESSAGE_PREFIX) + 301,
+            mb_strlen(ErrorMessages::PROVIDER_MESSAGE_PREFIX) + self::MAX_CLIENT_MESSAGE_LENGTH + mb_strlen(self::TRUNCATION_SUFFIX),
             mb_strlen($e->toPayload()['message']),
         );
     }

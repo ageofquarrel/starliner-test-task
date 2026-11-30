@@ -6,6 +6,7 @@ namespace Tests\Unit\Services;
 
 use App\DTO\TrainRouteDTO;
 use App\Services\Cache\FileRouteCache;
+use App\Services\Soap\ProviderRejectedInputException;
 use App\Services\Soap\ProviderUnavailableException;
 use App\Services\Soap\TrainServiceException;
 use App\Services\TrainRouteService;
@@ -149,7 +150,7 @@ final class TrainRouteServiceTest extends TestCase
 
     public function testUserInputErrorFromProviderIsLoggedAsWarningNotError(): void
     {
-        $failure = new \App\Services\Soap\ProviderRejectedInputException('raw', ['to' => 'x']);
+        $failure = new ProviderRejectedInputException('raw', ['to' => 'x']);
 
         try {
             $this->service(FixtureTrainClient::failing($failure))->getRoute($this->dto());

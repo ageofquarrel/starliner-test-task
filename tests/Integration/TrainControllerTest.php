@@ -6,15 +6,23 @@ namespace Tests\Integration;
 
 use App\Controllers\TrainController;
 use App\Core\View;
+use App\Http\HttpException;
 use App\Http\Request;
+use App\Http\Response;
+use App\Http\ResponseCodesEnum;
+use App\Services\Soap\NextaSoapClient;
 use App\Services\Soap\ProviderUnavailableException;
+use App\Services\Soap\TrainClientInterface;
 use App\Services\Soap\TrainServiceException;
 use App\Services\TrainRouteService;
-use App\Http\ResponseCodesEnum;
+use App\Support\ErrorMessages;
 use JsonException;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use SoapFault;
+use Tests\Support\FakeSoapClient;
 use Tests\Support\FixtureTrainClient;
 
 final class TrainControllerTest extends TestCase
@@ -104,9 +112,9 @@ final class TrainControllerTest extends TestCase
 
     public function testUnexpectedExceptionIsLeftForTheGlobalHandler(): void
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
 
-        $this->call(FixtureTrainClient::failing(new \LogicException('boom')), self::VALID);
+        $this->call(FixtureTrainClient::failing(new LogicException('boom')), self::VALID);
     }
 
     public function testInvalidUtf8FromUpstreamStillProducesValidJson(): void
@@ -152,29 +160,29 @@ final class TrainControllerTest extends TestCase
         [, $body] = $this->call(FixtureTrainClient::failing(ProviderUnavailableException::unavailable()), self::VALID);
 
         self::assertFalse($body['success']);
-        self::assertSame(\App\Support\ErrorMessages::PROVIDER_UNAVAILABLE, $body['message']);
+        self::assertSame(ErrorMessages::PROVIDER_UNAVAILABLE, $body['message']);
     }
 
     public function testSoapFaultTextDoesNotReachTheClient(): void
     {
-        $fault = new \SoapFault('Server', 'internal host db01 exploded');
-        $client = new \App\Services\Soap\NextaSoapClient(
+        $fault = new SoapFault('Server', 'internal host db01 exploded');
+        $client = new NextaSoapClient(
             ['login' => 'l', 'password' => 'p', 'terminal' => 't', 'represent_id' => '1', 'wsdl' => 'x'],
-            new \Tests\Support\FakeSoapClient($fault),
+            new FakeSoapClient($fault),
         );
 
         [$status, $body] = $this->call($client, self::VALID);
 
         self::assertSame(ResponseCodesEnum::BadGateway, $status);
-        self::assertSame(\App\Support\ErrorMessages::ROUTE_UNAVAILABLE, $body['message']);
+        self::assertSame(ErrorMessages::ROUTE_UNAVAILABLE, $body['message']);
         self::assertStringNotContainsString('db01', json_encode($body, JSON_THROW_ON_ERROR));
     }
 
-    private function soapClientFailingWith(string $message, string $code = '6240'): \App\Services\Soap\NextaSoapClient
+    private function soapClientFailingWith(string $message, string $code = '6240'): NextaSoapClient
     {
-        return new \App\Services\Soap\NextaSoapClient(
+        return new NextaSoapClient(
             ['login' => 'l', 'password' => 'p', 'terminal' => 't', 'represent_id' => '1', 'wsdl' => 'x'],
-            new \Tests\Support\FakeSoapClient(new \SoapFault($code, $message)),
+            new FakeSoapClient(new SoapFault($code, $message)),
         );
     }
 
@@ -186,8 +194,8 @@ final class TrainControllerTest extends TestCase
         );
 
         self::assertSame(ResponseCodesEnum::UnprocessableEntity, $status);
-        self::assertSame(['to' => \App\Support\ErrorMessages::PROVIDER_TO_NOT_FOUND], $body['errors']);
-        self::assertSame(\App\Support\ErrorMessages::PROVIDER_REJECTED_INPUT, $body['message']);
+        self::assertSame(['to' => ErrorMessages::PROVIDER_TO_NOT_FOUND], $body['errors']);
+        self::assertSame(ErrorMessages::PROVIDER_REJECTED_INPUT, $body['message']);
     }
 
     public function testUnknownOriginFromProviderHighlightsTheDepartureField(): void
@@ -220,7 +228,7 @@ final class TrainControllerTest extends TestCase
         );
 
         self::assertSame(ResponseCodesEnum::NotFound, $status);
-        self::assertSame(\App\Support\ErrorMessages::TRAIN_NOT_FOUND, $body['message']);
+        self::assertSame(ErrorMessages::TRAIN_NOT_FOUND, $body['message']);
     }
 
     public function testNonJsonContentTypeIsRejectedWith415AndNeverCallsSoap(): void
@@ -231,7 +239,7 @@ final class TrainControllerTest extends TestCase
             try {
                 $this->callRaw($client, json_encode(self::VALID, JSON_THROW_ON_ERROR), $type);
                 self::fail("Expected 415 for Content-Type " . var_export($type, true));
-            } catch (\App\Http\HttpException $e) {
+            } catch (HttpException $e) {
                 self::assertSame(ResponseCodesEnum::UnsupportedMediaType, $e->status());
             }
         }
@@ -263,9 +271,9 @@ final class TrainControllerTest extends TestCase
         try {
             $this->callRaw($client, $body);
             self::fail('Expected 400');
-        } catch (\App\Http\HttpException $e) {
+        } catch (HttpException $e) {
             self::assertSame(ResponseCodesEnum::BadRequest, $e->status());
-            self::assertSame(\App\Support\ErrorMessages::INVALID_JSON, $e->getMessage());
+            self::assertSame(ErrorMessages::INVALID_JSON, $e->getMessage());
         }
 
         self::assertSame([], $client->calls);
@@ -315,14 +323,14 @@ final class TrainControllerTest extends TestCase
     }
 
     /** @param array<string, mixed> $payload @return array{0: ResponseCodesEnum, 1: array<string, mixed>} */
-    private function call(\App\Services\Soap\TrainClientInterface $client, array $payload): array
+    private function call(TrainClientInterface $client, array $payload): array
     {
         $response = $this->callRaw($client, json_encode($payload, JSON_THROW_ON_ERROR));
 
         return [$response->status(), json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR)];
     }
 
-    private function callRaw(\App\Services\Soap\TrainClientInterface $client, string $rawBody, ?string $contentType = 'application/json'): \App\Http\Response
+    private function callRaw(TrainClientInterface $client, string $rawBody, ?string $contentType = 'application/json'): Response
     {
         $controller = new TrainController(
             new View(sys_get_temp_dir()),
