@@ -25,6 +25,21 @@
         return;
     }
 
+    /**
+     * Сегодняшняя дата в формате YYYY-MM-DD по локальному времени пользователя.
+     * toISOString() не подходит: он в UTC, и ночью по Москве вернул бы вчерашний день.
+     */
+    function todayIso() {
+        var now = new Date();
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+
+        return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+    }
+
+    // Календарь не даёт выбрать прошедшие даты; validate() проверяет это ещё раз,
+    // потому что с клавиатуры прошлую дату ввести всё равно можно (форма с novalidate).
+    form.elements.date.min = todayIso();
+
     function fieldValue(name) {
         return form.elements[name].value.trim();
     }
@@ -35,7 +50,8 @@
         var train = normalizeTrain(fieldValue('train'));
         var from = fieldValue('from');
         var to = fieldValue('to');
-        var date = parseDate(fieldValue('date'));
+        var dateValue = fieldValue('date');
+        var date = parseDate(dateValue);
 
         if (!train) {
             errors.train = 'Укажите номер поезда.';
@@ -61,6 +77,9 @@
 
         if (!date) {
             errors.date = 'Укажите дату отправления.';
+        } else if (dateValue < todayIso()) {
+            // Строки YYYY-MM-DD сравниваются лексикографически так же, как даты.
+            errors.date = 'Дата отправления не может быть в прошлом.';
         }
 
         return {
