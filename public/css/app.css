@@ -66,18 +66,6 @@ a:hover {
     gap: 0.35rem;
 }
 
-.form-row--inline {
-    flex-direction: row;
-    gap: 1rem;
-}
-
-.form-field {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-}
-
 label {
     font-weight: 600;
     font-size: 0.9rem;
@@ -230,10 +218,6 @@ select.is-invalid {
 }
 
 @media (max-width: 480px) {
-    .form-row--inline {
-        flex-direction: column;
-    }
-
     .stop-table {
         font-size: 0.8rem;
     }

@@ -35,8 +35,7 @@
         var train = normalizeTrain(fieldValue('train'));
         var from = fieldValue('from');
         var to = fieldValue('to');
-        var day = fieldValue('day');
-        var month = fieldValue('month');
+        var date = parseDate(fieldValue('date'));
 
         if (!train) {
             errors.train = 'Укажите номер поезда.';
@@ -60,30 +59,41 @@
             errors.to = 'Станция прибытия должна отличаться от станции отправления.';
         }
 
-        var dayNum = Number(day);
-        if (!day || !Number.isInteger(dayNum) || dayNum < 1 || dayNum > 31) {
-            errors.day = 'Укажите день отправления (1-31).';
-        }
-
-        var monthNum = Number(month);
-        if (!month || !Number.isInteger(monthNum) || monthNum < 1 || monthNum > 12) {
-            errors.month = 'Укажите месяц отправления (1-12).';
-        }
-
-        if (!errors.day && !errors.month && day && month && !isRealDate(dayNum, monthNum)) {
-            errors.day = 'Такой даты не существует.';
+        if (!date) {
+            errors.date = 'Укажите дату отправления.';
         }
 
         return {
             errors: errors,
-            payload: { train: train, from: from, to: to, day: dayNum, month: monthNum },
+            // Сервис принимает только день и месяц (год не передаётся), поэтому дата раскладывается на два поля.
+            payload: { train: train, from: from, to: to, day: date ? date.day : null, month: date ? date.month : null },
         };
     }
 
-    function isRealDate(day, month) {
-        var d = new Date(2024, month - 1, day);
-        return d.getMonth() === month - 1 && d.getDate() === day;
+    /**
+     * Значение input[type=date] всегда в формате YYYY-MM-DD; при неполном или
+     * невалидном вводе браузер отдаёт пустую строку.
+     */
+    function parseDate(value) {
+        var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+        if (!match) {
+            return null;
+        }
+
+        var year = Number(match[1]);
+        var month = Number(match[2]);
+        var day = Number(match[3]);
+        var d = new Date(year, month - 1, day);
+
+        if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+            return null;
+        }
+
+        return { day: day, month: month };
     }
+
+    // Бэкенд сообщает об ошибках даты по полям day/month, а в форме это одно поле date.
+    var FIELD_ALIASES = { day: 'date', month: 'date' };
 
     function clearFieldErrors() {
         form.querySelectorAll('.field-error').forEach(function (el) {
@@ -99,12 +109,14 @@
 
         var firstInvalid = null;
 
-        Object.keys(errors).forEach(function (field) {
+        Object.keys(errors).forEach(function (key) {
+            var field = FIELD_ALIASES[key] || key;
             var errorEl = form.querySelector('[data-error-for="' + field + '"]');
             var inputEl = form.elements[field];
 
-            if (errorEl) {
-                errorEl.textContent = errors[field];
+            // Если и day, и month невалидны, показываем первое сообщение, а не склейку двух.
+            if (errorEl && !errorEl.textContent) {
+                errorEl.textContent = errors[key];
             }
 
             if (inputEl) {
